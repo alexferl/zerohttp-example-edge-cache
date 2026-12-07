@@ -1,0 +1,26 @@
+services:
+  edge:
+    build: .
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+      - "8082:8082"
+    volumes:
+      - ./config.docker.yaml:/config.yaml:ro
+    command: ["--config", "/config.yaml"]
+    environment:
+      # Set to enable the purge listener on :8082.
+      EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:-}
+    depends_on:
+      - redis
+      - origin
+
+  origin:
+    build: .
+    entrypoint: ["/origin"]
+    command: ["--bind-addr", ":8080", "--name", "origin"]
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"

@@ -1,0 +1,55 @@
+server:
+  bind_addr: ":8080"
+  shutdown_timeout: 30s
+
+metrics:
+  addr: "127.0.0.1:9090"
+
+tracer:
+  enabled: false
+  endpoint: "localhost:4317"
+  insecure: true
+
+redis:
+  addr: "localhost:6379"
+  key_prefix: "edge:"
+
+cache:
+  # Default freshness for responses whose origin sends neither Cache-Control
+  # nor Expires. Also used as the revalidation horizon for entries that can be
+  # validated but never served fresh.
+  default_ttl: 60s
+  max_object_bytes: 10485760
+  # Cache-Control advertised when the origin sends no caching headers.
+  # Defaults to "public, max-age=<default_ttl>".
+  # cache_control: "public, max-age=60"
+  cache_status_header: "Cache-Status"
+  bypass_request_headers:
+    - Authorization
+    - Cookie
+  vary:
+    - Accept-Encoding
+    - Accept-Language
+  # Timeout for background stale-while-revalidate refreshes.
+  refresh_timeout: 30s
+
+origin:
+  urls:
+    - http://localhost:8081
+  timeout: 10s
+  health_check:
+    interval: 10s
+    timeout: 2s
+    path: /health
+
+signed_urls:
+  # Require every request to carry a valid exp/sig pair.
+  enabled: false
+  # HMAC-SHA256 secret. Prefer EDGE_SIGNED_URLS_SECRET over the file.
+  # secret: "change-me"
+
+admin:
+  addr: "127.0.0.1:8082"
+  # The purge listener only starts when a token is set.
+  # Prefer EDGE_ADMIN_TOKEN over the file.
+  # token: "change-me"
