@@ -1009,11 +1009,11 @@ func TestPurgeTagUnconfigured(t *testing.T) {
 	zhtest.AssertError(t, err)
 }
 
-func TestPurgeURLUnconfigured(t *testing.T) {
+func TestPurgeURLWithoutTagIndex(t *testing.T) {
 	cfg := testConfig()
 	cfg.TagIndex = nil
 	mw := NewMiddleware(newMemStore(), cfg)
-	zhtest.AssertError(t, mw.PurgeURL(context.Background(), "http://example.com/asset"))
+	zhtest.AssertNoError(t, mw.PurgeURL(context.Background(), "http://example.com/asset"))
 }
 
 func TestParseTags(t *testing.T) {
