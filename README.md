@@ -78,7 +78,7 @@ docker run --rm -p 6379:6379 redis:8-alpine
 go run ./cmd/origin --bind-addr :8081 --name origin
 
 # terminal 3: edge
-go run ./cmd/edge --config config.example.yaml
+go run ./cmd/edge --config config.example.toml
 ```
 
 ```bash
@@ -110,7 +110,7 @@ The demo origin shapes response headers with query parameters: `?max-age=30`, `?
 The admin listener starts only when a token is configured:
 
 ```bash
-EDGE_ADMIN_TOKEN=dev-admin go run ./cmd/edge --config config.example.yaml
+EDGE_ADMIN_TOKEN=dev-admin go run ./cmd/edge --config config.example.toml
 ```
 
 ```bash
@@ -129,7 +129,7 @@ The URL must be absolute and use the host:port clients use. URL purges bump a ge
 
 ```bash
 EDGE_SIGNED_URLS_ENABLED=true EDGE_SIGNED_URLS_SECRET=dev-secret \
-  go run ./cmd/edge --config config.example.yaml
+  go run ./cmd/edge --config config.example.toml
 
 SIGNED=$(EDGE_SIGNING_SECRET=dev-secret go run ./cmd/sign --url 'http://localhost:8080/asset?etag=1')
 curl -si "$SIGNED" | grep -i cache-status
@@ -141,14 +141,14 @@ Signatures cover the path, the query without `exp`/`sig`, and the expiry. Both p
 
 ```bash
 EDGE_TRACER_ENABLED=true EDGE_TRACER_ENDPOINT=localhost:4317 \
-  go run ./cmd/edge --config config.example.yaml
+  go run ./cmd/edge --config config.example.toml
 ```
 
 Every request produces a server span, upstream requests are traced through `otelhttp`, and the cache outcome is recorded as the `cache.status` span attribute (`hit`, `miss`, `bypass`, `stale`, `revalidated`).
 
 ## Configuration
 
-See [`config.example.yaml`](config.example.yaml).
+Configuration is TOML; `--config` requires a `.toml` file. See [`config.example.toml`](config.example.toml).
 
 | Key | Description | Default |
 |---|---|---|

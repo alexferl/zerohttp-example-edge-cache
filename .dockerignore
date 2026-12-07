@@ -1,5 +1,5 @@
 .git
 .github
-config.yaml
+config.toml
 coverage.out
 *.test

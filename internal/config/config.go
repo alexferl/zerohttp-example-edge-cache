@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -179,7 +180,7 @@ func Load() (*Config, error) {
 	fs.String("origin-url", cfg.Origin.URLs[0], "Origin URL (comma-separated for a pool)")
 	fs.String("admin-addr", cfg.Admin.Addr, "Purge admin listen address (requires EDGE_ADMIN_TOKEN)")
 	fs.Bool("signed-urls-enabled", cfg.SignedURLs.Enabled, "Require HMAC-signed URLs")
-	fs.String("config", "", "Path to config file (default: ./config.yaml)")
+	fs.String("config", "", "Path to config file (default: ./config.toml)")
 	fs.Bool("healthcheck", false, "Check the local /livez endpoint and exit")
 
 	if err := fs.Parse(os.Args[1:]); err != nil {
@@ -191,6 +192,7 @@ func Load() (*Config, error) {
 	v.SetEnvPrefix("EDGE")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
+	v.SetConfigType("toml")
 	setViperDefaults(v, cfg)
 
 	bindings := map[string]string{
@@ -217,13 +219,15 @@ func Load() (*Config, error) {
 	}
 
 	if path, _ := fs.GetString("config"); path != "" {
+		if ext := strings.ToLower(filepath.Ext(path)); ext != ".toml" {
+			return nil, fmt.Errorf("config file %q must have a .toml extension", path)
+		}
 		v.SetConfigFile(path)
 		if err := v.ReadInConfig(); err != nil {
 			return nil, fmt.Errorf("read config file %q: %w", path, err)
 		}
 	} else {
 		v.SetConfigName("config")
-		v.SetConfigType("yaml")
 		v.AddConfigPath(".")
 		if err := v.ReadInConfig(); err != nil {
 			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {

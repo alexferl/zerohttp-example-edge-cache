@@ -16,32 +16,37 @@ const (
 )
 
 const validConfig = `
-server:
-  bind_addr: "127.0.0.1:9099"
-  shutdown_timeout: 10s
-metrics:
-  addr: "127.0.0.1:9091"
-redis:
-  addr: "localhost:6380"
-  key_prefix: "test:"
-cache:
-  default_ttl: 30s
-  max_object_bytes: 1024
-  cache_control: "public, max-age=30"
-  refresh_timeout: 10s
-origin:
-  urls:
-    - http://localhost:8081
-    - http://localhost:8082
-  timeout: 5s
-  health_check:
-    path: /healthz
-signed_urls:
-  enabled: true
-  secret: "test-secret"
-admin:
-  addr: "127.0.0.1:9093"
-  token: "admin-token"
+[server]
+bind_addr = "127.0.0.1:9099"
+shutdown_timeout = "10s"
+
+[metrics]
+addr = "127.0.0.1:9091"
+
+[redis]
+addr = "localhost:6380"
+key_prefix = "test:"
+
+[cache]
+default_ttl = "30s"
+max_object_bytes = 1024
+cache_control = "public, max-age=30"
+refresh_timeout = "10s"
+
+[origin]
+urls = ["http://localhost:8081", "http://localhost:8082"]
+timeout = "5s"
+
+[origin.health_check]
+path = "/healthz"
+
+[signed_urls]
+enabled = true
+secret = "test-secret"
+
+[admin]
+addr = "127.0.0.1:9093"
+token = "admin-token"
 `
 
 func withArgs(t *testing.T, args ...string) {
@@ -54,7 +59,7 @@ func withArgs(t *testing.T, args ...string) {
 func withConfigFile(t *testing.T, content string) {
 	t.Helper()
 	dir := t.TempDir()
-	zhtest.AssertNoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(content), 0o600))
+	zhtest.AssertNoError(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o600))
 	t.Chdir(dir)
 }
 
@@ -175,15 +180,45 @@ func TestLoad_HealthcheckSkipsValidation(t *testing.T) {
 
 func TestLoad_InvalidOriginURL(t *testing.T) {
 	withConfigFile(t, `
-origin:
-  urls:
-    - localhost:8081
+[origin]
+urls = ["localhost:8081"]
 `)
 	withArgs(t, "edge")
 
 	_, err := Load()
 	zhtest.AssertError(t, err)
 	zhtest.AssertErrorContains(t, err, "invalid URL")
+}
+
+func TestLoad_ExplicitConfigFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "edge.toml")
+	zhtest.AssertNoError(t, os.WriteFile(path, []byte(validConfig), 0o600))
+	withArgs(t, "edge", "--config", path)
+
+	cfg, err := Load()
+	zhtest.AssertNoError(t, err)
+	zhtest.AssertEqual(t, "127.0.0.1:9099", cfg.Server.BindAddr)
+}
+
+func TestLoad_ShippedConfigFiles(t *testing.T) {
+	for _, name := range []string{"config.example.toml", "config.docker.toml"} {
+		t.Run(name, func(t *testing.T) {
+			withArgs(t, "edge", "--config", filepath.Join("..", "..", name))
+
+			cfg, err := Load()
+			zhtest.AssertNoError(t, err)
+			zhtest.AssertNotEmpty(t, cfg.Server.BindAddr)
+		})
+	}
+}
+
+func TestLoad_RejectsNonTOMLConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	zhtest.AssertNoError(t, os.WriteFile(path, []byte("server:\n  bind_addr: :8080\n"), 0o600))
+	withArgs(t, "edge", "--config", path)
+
+	_, err := Load()
+	zhtest.AssertErrorContains(t, err, ".toml")
 }
 
 func TestValidate(t *testing.T) {
