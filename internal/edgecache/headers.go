@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/alexferl/zerohttp/httpx"
+	zhcache "github.com/alexferl/zerohttp/middleware/cache"
 )
 
 func skipHopByHop(name string) bool {
@@ -94,7 +95,7 @@ func hasContentEncoding(headers http.Header) bool {
 // ensureVary adds field to the Vary header unless it is already listed (or the
 // response varies on everything). It returns whether the header changed.
 func ensureVary(headers http.Header, field string) bool {
-	fields, star := parseVary(headers.Values(httpx.HeaderVary))
+	fields, star := zhcache.ParseVary(headers.Values(httpx.HeaderVary))
 	if star || slices.Contains(fields, field) {
 		return false
 	}

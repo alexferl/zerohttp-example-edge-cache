@@ -111,7 +111,7 @@ func metaGeneration(record zhcache.Record) string {
 }
 
 func metaVary(record zhcache.Record) []string {
-	fields, star := parseVary(http.Header(record.Headers).Values(metaVaryHeader))
+	fields, star := zhcache.ParseVary(http.Header(record.Headers).Values(metaVaryHeader))
 	if star {
 		return nil
 	}

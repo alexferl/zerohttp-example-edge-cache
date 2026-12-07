@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/alexferl/zerohttp/httpx"
+	zhcache "github.com/alexferl/zerohttp/middleware/cache"
 )
 
 // captured is a fully buffered response.
@@ -166,11 +167,11 @@ func statusCandidate(status int, headers http.Header) bool {
 	if len(headers.Values(httpx.HeaderSetCookie)) > 0 {
 		return false
 	}
-	d := parseCacheControl(headers.Values(httpx.HeaderCacheControl))
-	if d.noStore || d.private {
+	d := zhcache.ParseCacheControl(headers.Values(httpx.HeaderCacheControl))
+	if d.NoStore || d.Private {
 		return false
 	}
-	if _, star := parseVary(headers.Values(httpx.HeaderVary)); star {
+	if _, star := zhcache.ParseVary(headers.Values(httpx.HeaderVary)); star {
 		return false
 	}
 	return statusCacheable(status, d)

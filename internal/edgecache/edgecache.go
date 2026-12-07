@@ -155,19 +155,19 @@ func (m *Middleware) cacheableRequest(r *http.Request) bool {
 	}
 	// A request no-store forbids reading or writing the cache. no-cache is
 	// handled later as "revalidate before use".
-	return !parseCacheControl(r.Header.Values(headerCacheControl)).noStore
+	return !zhcache.ParseCacheControl(r.Header.Values(headerCacheControl)).NoStore
 }
 
 func (m *Middleware) serveCacheable(w http.ResponseWriter, r *http.Request, next http.Handler) {
-	reqCC := parseCacheControl(r.Header.Values(headerCacheControl))
-	forceRevalidate := reqCC.noCache ||
-		(reqCC.maxAge != nil && *reqCC.maxAge == 0) ||
+	reqCC := zhcache.ParseCacheControl(r.Header.Values(headerCacheControl))
+	forceRevalidate := reqCC.NoCache ||
+		(reqCC.MaxAge != nil && *reqCC.MaxAge == 0) ||
 		strings.EqualFold(strings.TrimSpace(r.Header.Get(httpx.HeaderPragma)), httpx.CacheControlNoCache)
 
 	urlKey := urlKeyFor(r)
 	metaKey := urlKey + metaSuffix
 	gen, originVary := m.meta(r, metaKey)
-	vary := unionFields(m.cfg.Vary, originVary)
+	vary := zhcache.UnionFields(m.cfg.Vary, originVary)
 	key := variantKey(urlKey, gen, vary, r)
 
 	record, found, err := m.store.Get(r.Context(), key)
@@ -180,9 +180,9 @@ func (m *Middleware) serveCacheable(w http.ResponseWriter, r *http.Request, next
 	now := time.Now()
 	if found {
 		headers := http.Header(record.Headers)
-		d := parseCacheControl(headers.Values(headerCacheControl))
-		age := currentAge(record, now)
-		freshness := freshnessLifetime(headers, d, m.cfg.TTL, now)
+		d := zhcache.ParseCacheControl(headers.Values(headerCacheControl))
+		age := zhcache.CurrentAge(record, now)
+		freshness := d.FreshnessLifetime(headers, m.cfg.TTL, now)
 		fresh := age < freshness
 
 		if fresh && !forceRevalidate {
@@ -190,15 +190,15 @@ func (m *Middleware) serveCacheable(w http.ResponseWriter, r *http.Request, next
 				formatCacheStatus("hit", ttlParam(freshness-age)), age)
 			return
 		}
-		if reqCC.onlyIfCached {
+		if reqCC.OnlyIfCached {
 			m.gatewayTimeout(w, r)
 			return
 		}
 
 		// Serve stale immediately while refreshing in the background.
-		if !forceRevalidate && !fresh && !d.noCache &&
-			!d.mustRevalidate && !d.proxyRevalidate &&
-			staleWithin(d.staleWhileRevalidate, age, freshness) {
+		if !forceRevalidate && !fresh && !d.NoCache &&
+			!d.MustRevalidate && !d.ProxyRevalidate &&
+			staleWithin(d.StaleWhileRevalidate, age, freshness) {
 			m.serveRecord(w, r, record, StatusStale,
 				formatCacheStatus("hit", staleTTLParam(age-freshness), "detail=stale-while-revalidate"), age)
 			m.refresh(next, urlKey, metaKey, gen, key, r, record)
@@ -210,14 +210,14 @@ func (m *Middleware) serveCacheable(w http.ResponseWriter, r *http.Request, next
 			return
 		}
 
-		allowFallback := !forceRevalidate && !d.noCache &&
-			!d.mustRevalidate && !d.proxyRevalidate &&
-			staleWithin(d.staleIfError, age, freshness)
+		allowFallback := !forceRevalidate && !d.NoCache &&
+			!d.MustRevalidate && !d.ProxyRevalidate &&
+			staleWithin(d.StaleIfError, age, freshness)
 		m.fetch(w, r, next, urlKey, metaKey, gen, &record, allowFallback)
 		return
 	}
 
-	if reqCC.onlyIfCached {
+	if reqCC.OnlyIfCached {
 		m.gatewayTimeout(w, r)
 		return
 	}
@@ -253,10 +253,10 @@ func (m *Middleware) fetch(w http.ResponseWriter, r *http.Request, next http.Han
 	if allowFallback && stale != nil && response.ok && response.status >= http.StatusInternalServerError {
 		rec.restoreHeaders()
 		staleHeaders := http.Header(stale.Headers)
-		staleD := parseCacheControl(staleHeaders.Values(headerCacheControl))
+		staleD := zhcache.ParseCacheControl(staleHeaders.Values(headerCacheControl))
 		now := time.Now()
-		staleAge := currentAge(*stale, now)
-		staleFreshness := freshnessLifetime(staleHeaders, staleD, m.cfg.TTL, now)
+		staleAge := zhcache.CurrentAge(*stale, now)
+		staleFreshness := staleD.FreshnessLifetime(staleHeaders, m.cfg.TTL, now)
 		m.serveRecord(w, r, *stale, StatusStale, formatCacheStatus(
 			"fwd=stale",
 			"fwd-status="+strconv.Itoa(response.status),
@@ -283,7 +283,7 @@ func (m *Middleware) fetch(w http.ResponseWriter, r *http.Request, next http.Han
 // either refreshes the entry (304), replaces it (2xx), or falls back to stale
 // (5xx within stale-if-error).
 func (m *Middleware) revalidate(w http.ResponseWriter, r *http.Request, next http.Handler,
-	urlKey, metaKey, gen, key string, record zhcache.Record, d directives,
+	urlKey, metaKey, gen, key string, record zhcache.Record, d zhcache.Directives,
 	age, freshness time.Duration, force bool,
 ) {
 	reason := "fwd=stale"
@@ -322,26 +322,26 @@ func (m *Middleware) revalidate(w http.ResponseWriter, r *http.Request, next htt
 		record.ETag = merged.Get(httpx.HeaderETag)
 		record.LastModified = lastModifiedFrom(merged)
 
-		newD := parseCacheControl(merged.Values(headerCacheControl))
-		_, varyStar := parseVary(merged.Values(httpx.HeaderVary))
-		newFresh := freshnessLifetime(merged, newD, m.cfg.TTL, record.StoredAt)
-		remaining := max(newFresh-currentAge(record, record.StoredAt), 0)
+		newD := zhcache.ParseCacheControl(merged.Values(headerCacheControl))
+		_, varyStar := zhcache.ParseVary(merged.Values(httpx.HeaderVary))
+		newFresh := newD.FreshnessLifetime(merged, m.cfg.TTL, record.StoredAt)
+		remaining := max(newFresh-zhcache.CurrentAge(record, record.StoredAt), 0)
 		switch {
-		case newD.noStore || newD.private || varyStar:
+		case newD.NoStore || newD.Private || varyStar:
 			m.delete(r, key)
 		default:
-			if ttl := storableTTL(remaining, newD, hasValidators(record), m.cfg.TTL); ttl > 0 {
+			if ttl := newD.StorableTTL(remaining, hasValidators(record), m.cfg.TTL); ttl > 0 {
 				m.set(r, key, record, ttl)
 			}
 		}
 		m.serveRecord(w, r, record, StatusRevalidated,
-			formatCacheStatus(reason, "fwd-status=304", ttlParam(remaining)), currentAge(record, time.Now()))
+			formatCacheStatus(reason, "fwd-status=304", ttlParam(remaining)), zhcache.CurrentAge(record, time.Now()))
 
 	case response.status >= http.StatusInternalServerError:
-		if !force && !d.noCache && !d.mustRevalidate && !d.proxyRevalidate &&
-			staleWithin(d.staleIfError, age, freshness) {
+		if !force && !d.NoCache && !d.MustRevalidate && !d.ProxyRevalidate &&
+			staleWithin(d.StaleIfError, age, freshness) {
 			rec.restoreHeaders()
-			staleAge := currentAge(record, time.Now())
+			staleAge := zhcache.CurrentAge(record, time.Now())
 			m.serveRecord(w, r, record, StatusStale, formatCacheStatus(
 				reason,
 				"fwd-status="+strconv.Itoa(response.status),
@@ -414,15 +414,15 @@ func (m *Middleware) refresh(next http.Handler, urlKey, metaKey, gen, key string
 			record.ETag = merged.Get(httpx.HeaderETag)
 			record.LastModified = lastModifiedFrom(merged)
 
-			newD := parseCacheControl(merged.Values(headerCacheControl))
-			_, varyStar := parseVary(merged.Values(httpx.HeaderVary))
-			newFresh := freshnessLifetime(merged, newD, m.cfg.TTL, record.StoredAt)
-			remaining := max(newFresh-currentAge(record, record.StoredAt), 0)
+			newD := zhcache.ParseCacheControl(merged.Values(headerCacheControl))
+			_, varyStar := zhcache.ParseVary(merged.Values(httpx.HeaderVary))
+			newFresh := newD.FreshnessLifetime(merged, m.cfg.TTL, record.StoredAt)
+			remaining := max(newFresh-zhcache.CurrentAge(record, record.StoredAt), 0)
 			switch {
-			case newD.noStore || newD.private || varyStar:
+			case newD.NoStore || newD.Private || varyStar:
 				m.delete(req, key)
 			default:
-				if ttl := storableTTL(remaining, newD, hasValidators(record), m.cfg.TTL); ttl > 0 {
+				if ttl := newD.StorableTTL(remaining, hasValidators(record), m.cfg.TTL); ttl > 0 {
 					m.set(req, key, record, ttl)
 				}
 			}
@@ -503,7 +503,7 @@ func (m *Middleware) storeCaptured(r *http.Request, response *captured,
 	if m.cfg.TagsHeader != "" {
 		headers.Del(m.cfg.TagsHeader)
 	}
-	originVary, star := parseVary(headers.Values(httpx.HeaderVary))
+	originVary, star := zhcache.ParseVary(headers.Values(httpx.HeaderVary))
 	if star {
 		return zhcache.Record{}, false
 	}
@@ -526,9 +526,9 @@ func (m *Middleware) storeCaptured(r *http.Request, response *captured,
 		response.headers.Set(headerCacheControl, fallback)
 	}
 
-	d := parseCacheControl(headers.Values(headerCacheControl))
+	d := zhcache.ParseCacheControl(headers.Values(headerCacheControl))
 	now := time.Now()
-	fresh := freshnessLifetime(headers, d, m.cfg.TTL, now)
+	fresh := d.FreshnessLifetime(headers, m.cfg.TTL, now)
 	record := zhcache.Record{
 		StatusCode:   response.status,
 		Headers:      headers,
@@ -538,13 +538,13 @@ func (m *Middleware) storeCaptured(r *http.Request, response *captured,
 		LastModified: lastModifiedFrom(headers),
 	}
 
-	remaining := max(fresh-currentAge(record, now), 0)
-	ttl := storableTTL(remaining, d, hasValidators(record), m.cfg.TTL)
+	remaining := max(fresh-zhcache.CurrentAge(record, now), 0)
+	ttl := d.StorableTTL(remaining, hasValidators(record), m.cfg.TTL)
 	if ttl <= 0 {
 		return zhcache.Record{}, false
 	}
 
-	vary := unionFields(m.cfg.Vary, originVary)
+	vary := zhcache.UnionFields(m.cfg.Vary, originVary)
 	key := variantKey(urlKey, gen, vary, r)
 	m.set(r, key, record, ttl)
 	m.set(r, metaKey, metaRecord(originVary, gen), metaTTL)

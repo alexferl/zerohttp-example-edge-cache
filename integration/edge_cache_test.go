@@ -29,9 +29,9 @@ import (
 const (
 	cacheControl60  = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=60"
 	cacheControlSWR = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=1, " +
-		edgecache.DirectiveStaleWhileRevalidate + "=60"
+		httpx.CacheControlStaleWhileRevalidate + "=60"
 	cacheControlSIE = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=0, " +
-		edgecache.DirectiveStaleIfError + "=60"
+		httpx.CacheControlStaleIfError + "=60"
 )
 
 func TestEdgeCacheWithRedis(t *testing.T) {

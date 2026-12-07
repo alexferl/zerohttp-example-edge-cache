@@ -28,9 +28,9 @@ const (
 	cacheControlPrivate60         = httpx.CacheControlPrivate + ", " + httpx.CacheControlMaxAge + "=60"
 	cacheControlMaxAge1           = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=1"
 	cacheControlMaxAge10          = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=10"
-	cacheControlSMaxAge           = cacheControlMaxAge1 + ", " + DirectiveSMaxAge + "=60"
-	cacheControlSWR               = cacheControlMaxAge1 + ", " + DirectiveStaleWhileRevalidate + "=60"
-	cacheControlSIE               = cacheControlMaxAge1 + ", " + DirectiveStaleIfError + "=60"
+	cacheControlSMaxAge           = cacheControlMaxAge1 + ", " + httpx.CacheControlSMaxAge + "=60"
+	cacheControlSWR               = cacheControlMaxAge1 + ", " + httpx.CacheControlStaleWhileRevalidate + "=60"
+	cacheControlSIE               = cacheControlMaxAge1 + ", " + httpx.CacheControlStaleIfError + "=60"
 	cacheControlSIEMustRevalidate = cacheControlSIE + ", " + httpx.CacheControlMustRevalidate
 )
 
