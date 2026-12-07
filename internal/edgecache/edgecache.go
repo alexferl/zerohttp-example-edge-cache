@@ -38,10 +38,6 @@ const (
 	// DefaultCacheStatusHeader is the RFC 9211 cache diagnostic header.
 	DefaultCacheStatusHeader = "Cache-Status"
 	cacheName                = "edge-cache"
-
-	// urlTagPrefix marks the internal tag used to index cache keys by URL.
-	// It contains a NUL byte, which cannot appear in an origin's tags.
-	urlTagPrefix = "\x00url:"
 )
 
 // Config configures the edge cache middleware.
@@ -66,9 +62,9 @@ type Config struct {
 	Vary []string
 	// RefreshTimeout bounds background stale-while-revalidate refreshes.
 	RefreshTimeout time.Duration
-	// TagIndex records Surrogate-Key tags and URL index tags so entries can be
-	// purged without scanning the store. PurgeURL and PurgeTag require it.
-	// When nil, tags are ignored and purging returns an error.
+	// TagIndex records Surrogate-Key tags so entries can be purged by tag
+	// without scanning the store. When nil, tags are ignored and PurgeTag
+	// returns an error. PurgeURL does not require it.
 	TagIndex TagIndex
 	// TagsHeader is the response header carrying space-separated tags.
 	// Default: "Surrogate-Key".
@@ -129,8 +125,7 @@ func NewMiddleware(store zhcache.Store, cfg Config) *Middleware {
 func (m *Middleware) Handle(next http.Handler) http.Handler {
 	inner := m.cache(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), urlTagKey{}, urlTagForRequest(r))
-		r = r.Clone(ctx)
+		r = r.Clone(r.Context())
 		if encoding := r.Header.Get(httpx.HeaderAcceptEncoding); encoding != "" {
 			r.Header.Set(httpx.HeaderAcceptEncoding, normalizeAcceptEncoding(encoding))
 		}
@@ -194,7 +189,7 @@ func (w *tagsResponseWriter) Push(target string, opts *http.PushOptions) error {
 }
 
 // PurgeURL invalidates every stored variant of an absolute URL by deleting the
-// keys indexed for that URL.
+// URL's metadata record.
 func (m *Middleware) PurgeURL(ctx context.Context, rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -203,11 +198,7 @@ func (m *Middleware) PurgeURL(ctx context.Context, rawURL string) error {
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return errors.New("purge URL must be absolute")
 	}
-	if m.tagIndex == nil {
-		return errors.New("url purging is not configured")
-	}
-	_, err = m.purgeTag(ctx, urlTagForURL(u))
-	return err
+	return zhcache.Invalidate(ctx, m.store, u)
 }
 
 // PurgeTag deletes every cache entry tagged with tag. It returns the number of
@@ -265,11 +256,7 @@ func (s *taggingStore) Set(ctx context.Context, key string, record zhcache.Recor
 		return nil
 	}
 
-	tags := make([]string, 0, 4)
-	if tag, ok := ctx.Value(urlTagKey{}).(string); ok && tag != "" {
-		tags = append(tags, tag)
-	}
-	tags = append(tags, parseTags(http.Header(record.Headers).Values(s.tagsHeader))...)
+	tags := parseTags(http.Header(record.Headers).Values(s.tagsHeader))
 	if len(tags) == 0 {
 		return nil
 	}
@@ -280,23 +267,6 @@ func (s *taggingStore) Set(ctx context.Context, key string, record zhcache.Recor
 		zl.GetGlobalLogger().Error("edge cache tag index failed", zl.E(err))
 	}
 	return nil
-}
-
-type urlTagKey struct{}
-
-func urlTagForRequest(r *http.Request) string {
-	return urlTagFor(r.Host, r.URL.EscapedPath(), r.URL.RawQuery)
-}
-
-func urlTagForURL(u *url.URL) string {
-	return urlTagFor(u.Host, u.EscapedPath(), u.RawQuery)
-}
-
-func urlTagFor(host, path, rawQuery string) string {
-	if path == "" {
-		path = "/"
-	}
-	return urlTagPrefix + strings.ToLower(host) + path + "?" + rawQuery
 }
 
 func normalizeConfig(cfg Config) Config {

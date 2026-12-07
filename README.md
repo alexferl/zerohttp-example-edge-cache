@@ -33,7 +33,7 @@ An HTTP edge cache example built with [zerohttp](https://github.com/alexferl/zer
 
 ### Control plane
 
-- `POST /purge` on the admin listener purges an absolute URL or every entry carrying a `Surrogate-Key` tag. URL purges use the tag index, which is configured for this example.
+- `POST /purge` on the admin listener purges an absolute URL by deleting its metadata record, or every entry carrying a `Surrogate-Key` tag.
 - Optional HMAC-signed URLs: `exp`/`sig` are validated at the edge and stripped before the cache and origin, so tokens do not fragment the cache.
 
 ### Operations
@@ -66,7 +66,7 @@ client ──► edge (zerohttp)
 operator ──► :8082/purge (bearer token)
 ```
 
-Each URL has a small metadata record containing the origin's `Vary` list. Responses are stored under a key derived from the URL and the request's `Vary` header values. Invalidation deletes the metadata record. The tag index also records an internal URL tag for every stored key, so a URL purge can delete every variant without scanning the store.
+Each URL has a small metadata record containing the origin's `Vary` list. Responses are stored under a key derived from the URL and the request's `Vary` header values. Invalidating a URL deletes the metadata record, which makes every variant unreachable. The tag index maps `Surrogate-Key` tags to stored keys for tag purges.
 
 ## Quick start
 
@@ -123,7 +123,7 @@ curl -s -X POST -H 'Authorization: Bearer dev-admin' \
   localhost:8082/purge -d '{"tag":"pages"}'
 ```
 
-The URL must be absolute and use the host:port clients use. URL purges delete every key indexed for that URL; tag purges delete the indexed variants directly.
+The URL must be absolute and use the host:port clients use. URL purges delete the URL metadata record; tag purges delete the indexed variants directly.
 
 ## Signed URLs
 
