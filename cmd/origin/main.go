@@ -107,7 +107,13 @@ func main() {
 		}
 
 		if query.Get("set-cookie") == "1" {
-			http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc123", Path: "/", HttpOnly: true})
+			http.SetCookie(w, &http.Cookie{
+				Name:     "session",
+				Value:    "abc123",
+				Path:     "/",
+				HttpOnly: true,
+				Secure:   true,
+			})
 		}
 		w.Header().Set("X-Origin", *name)
 

@@ -256,7 +256,7 @@ func TestSetCookieResponseNotCached(t *testing.T) {
 	var hits atomic.Int32
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc"})
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc", Secure: true})
 	}))
 	t.Cleanup(origin.Close)
 
