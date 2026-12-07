@@ -6,8 +6,8 @@ services:
       - "9090:9090"
       - "8082:8082"
     volumes:
-      - ./config.docker.yaml:/config.yaml:ro
-    command: ["--config", "/config.yaml"]
+      - ./config.docker.toml:/config.toml:ro
+    command: ["--config", "/config.toml"]
     environment:
       # Set to enable the purge listener on :8082.
       EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:-}

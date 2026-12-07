@@ -1,0 +1,38 @@
+[server]
+bind_addr = "0.0.0.0:8080"
+shutdown_timeout = "30s"
+
+[metrics]
+addr = "0.0.0.0:9090"
+
+[tracer]
+enabled = false
+endpoint = "localhost:4317"
+insecure = true
+
+[redis]
+addr = "redis:6379"
+key_prefix = "edge:"
+
+[cache]
+default_ttl = "60s"
+max_object_bytes = 10485760
+cache_status_header = "Cache-Status"
+bypass_request_headers = ["Authorization", "Cookie"]
+vary = ["Accept-Encoding", "Accept-Language"]
+refresh_timeout = "30s"
+
+[origin]
+urls = ["http://origin:8080"]
+timeout = "10s"
+
+[origin.health_check]
+interval = "5s"
+timeout = "2s"
+path = "/health"
+
+[signed_urls]
+enabled = false
+
+[admin]
+addr = "0.0.0.0:8082"

@@ -13,7 +13,7 @@ help:
 	@echo "make audit"
 	@echo "	run dependency and vulnerability checks"
 	@echo "make run"
-	@echo "	run the edge with config.example.yaml"
+	@echo "	run the edge with config.example.toml"
 	@echo "make run-origin"
 	@echo "	run the demo origin on :8081"
 	@echo "make redis"
@@ -44,7 +44,7 @@ audit:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 run:
-	go run ./cmd/edge --config config.example.yaml
+	go run ./cmd/edge --config config.example.toml
 
 run-origin:
 	go run ./cmd/origin --bind-addr :8081 --name origin
