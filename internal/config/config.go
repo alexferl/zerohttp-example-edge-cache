@@ -226,8 +226,7 @@ func Load() (*Config, error) {
 		v.SetConfigType("yaml")
 		v.AddConfigPath(".")
 		if err := v.ReadInConfig(); err != nil {
-			var notFound viper.ConfigFileNotFoundError
-			if !errors.As(err, &notFound) {
+			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {
 				return nil, fmt.Errorf("read config file: %w", err)
 			}
 		}

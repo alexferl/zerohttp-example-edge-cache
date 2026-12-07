@@ -27,10 +27,7 @@ func (r *Redis) Add(ctx context.Context, key string, tags []string, ttl time.Dur
 	if len(tags) == 0 {
 		return nil
 	}
-	expiry := ttl + time.Hour
-	if expiry < time.Hour {
-		expiry = time.Hour
-	}
+	expiry := max(ttl+time.Hour, time.Hour)
 
 	pipe := r.client.Pipeline()
 	for _, tag := range tags {

@@ -106,7 +106,7 @@ func etagMatches(ifNoneMatch, etag string) bool {
 	if etag == "" {
 		return false
 	}
-	for _, candidate := range strings.Split(ifNoneMatch, ",") {
+	for candidate := range strings.SplitSeq(ifNoneMatch, ",") {
 		candidate = strings.TrimSpace(candidate)
 		if candidate == "*" {
 			return true

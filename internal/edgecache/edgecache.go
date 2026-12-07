@@ -681,10 +681,7 @@ func ttlParam(ttl time.Duration) string {
 // staleTTLParam reports a negative ttl, with a minimum of -1 so a response
 // that has just crossed its freshness lifetime is still marked stale.
 func staleTTLParam(staleAge time.Duration) string {
-	seconds := int64(staleAge / time.Second)
-	if seconds < 1 {
-		seconds = 1
-	}
+	seconds := max(int64(staleAge/time.Second), 1)
 	return "ttl=-" + strconv.FormatInt(seconds, 10)
 }
 
