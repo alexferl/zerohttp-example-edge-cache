@@ -391,8 +391,13 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("origin.health_check interval and timeout must be positive"))
 	}
 
-	if c.SignedURLs.Enabled && strings.TrimSpace(c.SignedURLs.Secret) == "" {
-		errs = append(errs, errors.New("signed_urls.secret is required when signed_urls.enabled is true"))
+	if c.SignedURLs.Enabled {
+		switch {
+		case strings.TrimSpace(c.SignedURLs.Secret) == "":
+			errs = append(errs, errors.New("signed_urls.secret is required when signed_urls.enabled is true"))
+		case len(c.SignedURLs.Secret) < 32:
+			errs = append(errs, errors.New("signed_urls.secret must be at least 32 bytes"))
+		}
 	}
 	if c.Admin.Addr == "" {
 		errs = append(errs, errors.New("admin.addr is required"))

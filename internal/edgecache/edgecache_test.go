@@ -17,10 +17,9 @@ import (
 
 	"github.com/alexferl/zerohttp/httpx"
 	zhcache "github.com/alexferl/zerohttp/middleware/cache"
+	"github.com/alexferl/zerohttp/middleware/signedurl"
 	"github.com/alexferl/zerohttp/trace"
 	"github.com/alexferl/zerohttp/zhtest"
-
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/signedurl"
 )
 
 const (
@@ -1029,17 +1028,19 @@ func TestSignedURLsShareCacheEntry(t *testing.T) {
 	}))
 	t.Cleanup(origin.Close)
 
-	secret := []byte("test-secret")
+	secret := []byte("test-secret-0123456789abcdef012345")
+	signer := signedurl.NewSigner(signedurl.Config{Secret: secret})
+
 	store := newMemStore()
 	handler := New(store, testConfig())(origin.Config.Handler)
-	handler = signedurl.New(signedurl.Config{Enabled: true, Secret: secret})(handler)
+	handler = signer.Middleware()(handler)
 
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)
 
-	first, err := signedurl.Sign(ts.URL+"/asset", secret, time.Now().Add(time.Minute))
+	first, err := signer.Sign(ts.URL+"/asset", http.MethodGet, time.Now().Add(time.Minute))
 	zhtest.AssertNoError(t, err)
-	second, err := signedurl.Sign(ts.URL+"/asset", secret, time.Now().Add(2*time.Minute))
+	second, err := signer.Sign(ts.URL+"/asset", http.MethodGet, time.Now().Add(2*time.Minute))
 	zhtest.AssertNoError(t, err)
 
 	resp, body := get(t, first, nil)

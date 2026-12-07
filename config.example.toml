@@ -39,10 +39,13 @@ timeout = "2s"
 path = "/health"
 
 [signed_urls]
-# Require every request to carry a valid exp/sig pair.
+# Require every request to carry a valid exp/sig pair. Signatures bind the
+# method, host, path, and query, so a URL signed for one host does not verify
+# against another.
 enabled = false
-# HMAC-SHA256 secret. Prefer EDGE_SIGNED_URLS_SECRET over the file.
-# secret = "change-me"
+# HMAC-SHA256 secret, at least 32 bytes. Prefer EDGE_SIGNED_URLS_SECRET over
+# the file.
+# secret = "dev-secret-0123456789abcdef012345"
 
 [admin]
 addr = "127.0.0.1:8082"
