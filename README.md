@@ -4,28 +4,52 @@ An HTTP edge cache example built with [zerohttp](https://github.com/alexferl/zer
 
 ## Current behavior
 
-- Origin-driven shared-cache freshness: `s-maxage` > `max-age` > `Expires`/`Date`, with `default_ttl` used only when the origin sends neither
-- `no-store` and `private` responses are never stored; `no-cache` responses are stored but revalidated before every use
-- `Vary` from the origin (plus the configured `Vary` headers) is part of the cache key; `Vary: *` is never cached
-- Conditional requests: `If-None-Match` / `If-Modified-Since` are answered from the cache with `304 Not Modified`
-- Stale entries with validators are revalidated with conditional requests; a `304` refreshes the stored headers and age without refetching the body
-- `stale-while-revalidate`: stale responses are served immediately while a single-flight background refresh updates the entry
-- `stale-if-error`: a stale response is served when the origin returns `5xx` (or is unreachable)
-- `must-revalidate` / `proxy-revalidate` are honored: no stale serving
-- `Age` is computed per RFC 9111 from the origin's `Date`/`Age` and time spent in the cache
-- Successful `POST`/`PUT`/`PATCH`/`DELETE` invalidates the target URI by bumping its generation token; old variants expire on their own
-- Bypass: authenticated/cookie requests, request `Cache-Control: no-store`, `Range`, protocol upgrades, and non-`GET`/`HEAD` methods
-- Only heuristically cacheable statuses are stored; `302`/`307` require explicit freshness. Responses with `Set-Cookie` are never stored
-- `only-if-cached` is answered from the cache or with `504 Gateway Timeout`
-- `POST /purge` on the admin listener purges an absolute URL (generation bump) or every entry carrying a `Surrogate-Key` tag
-- Optional HMAC-signed URLs: `exp`/`sig` are validated at the edge and stripped before the cache and origin, so tokens do not fragment the cache
-- Content-coded responses automatically vary by `Accept-Encoding`, even when the origin omits `Vary`; `Accept-Encoding` values are normalized so parameter order does not fragment the cache
-- OpenTelemetry tracing via OTLP gRPC, with `cache.status` span attributes and traced upstream requests
-- Bodies over `max_object_bytes` and streaming responses are passed through, never stored
-- Readiness checks Redis and origin health; Prometheus metrics on a dedicated listener
-- Distroless container image and Compose demo
+### Freshness
 
-`Cache-Status` (RFC 9211) reports the outcome, for example `edge-cache; hit; ttl=60`, `edge-cache; fwd=miss; fwd-status=200; stored`, `edge-cache; fwd=bypass`, or `edge-cache; fwd=stale; fwd-status=304`.
+- The origin drives the TTL: `s-maxage`, then `max-age`, then `Expires`/`Date`. `default_ttl` is only a fallback.
+- `no-store` and `private` responses are never stored. `no-cache` responses are stored but revalidated before every use.
+- `Age` follows RFC 9111, combining the origin's `Date`/`Age` with time spent in the cache.
+- `only-if-cached` is answered from the cache or with `504 Gateway Timeout`.
+
+### Revalidation and stale serving
+
+- `If-None-Match` / `If-Modified-Since` are answered from the cache with `304 Not Modified`.
+- Stale entries with validators are revalidated; a `304` refreshes the stored headers and age without refetching the body.
+- `stale-while-revalidate` serves a stale response immediately and refreshes it in the background, coalescing concurrent refreshes.
+- `stale-if-error` serves a stale response when the origin returns `5xx` or is unreachable.
+- `must-revalidate` and `proxy-revalidate` disable stale serving.
+
+### Cache keys and storage
+
+- The cache key includes the origin's `Vary` fields and the configured `Vary` headers; `Vary: *` is never cached.
+- Content-coded responses always vary by `Accept-Encoding`, even when the origin omits `Vary`. `Accept-Encoding` values are normalized so parameter order does not fragment the cache.
+- Only heuristically cacheable statuses are stored. `302`/`307` require explicit freshness, and responses with `Set-Cookie` are never stored.
+- Bodies over `max_object_bytes` and streaming responses pass through.
+- Successful `POST`/`PUT`/`PATCH`/`DELETE` invalidate the target URI with a generation bump; old variants expire on their own.
+
+### Bypass
+
+- Authenticated or cookie-carrying requests, request `Cache-Control: no-store`, `Range`, protocol upgrades, and methods other than `GET`/`HEAD`.
+
+### Control plane
+
+- `POST /purge` on the admin listener purges an absolute URL (generation bump) or every entry carrying a `Surrogate-Key` tag.
+- Optional HMAC-signed URLs: `exp`/`sig` are validated at the edge and stripped before the cache and origin, so tokens do not fragment the cache.
+
+### Operations
+
+- OpenTelemetry tracing over OTLP gRPC, with `cache.status` span attributes and traced upstream requests.
+- Readiness checks cover Redis and origin health; Prometheus metrics listen on a dedicated port.
+- Distroless container image and Compose demo.
+
+`Cache-Status` (RFC 9211) reports the outcome:
+
+```text
+edge-cache; hit; ttl=60
+edge-cache; fwd=miss; fwd-status=200; stored
+edge-cache; fwd=bypass
+edge-cache; fwd=stale; fwd-status=304
+```
 
 This is a deliberate RFC 9111 subset, not a full implementation: request `no-store` is a full bypass, stale responses carry no `Warning` header, and invalidation is best-effort across concurrent fetches. `Cache-Status` emits a single cache entry and strips upstream ones rather than appending to the multi-cache list described by RFC 9211.
 
