@@ -77,7 +77,7 @@ func TestPurgeHandlerBadRequests(t *testing.T) {
 }
 
 func TestPurgeHandlerURL(t *testing.T) {
-	handler := purgeHandler("token", testAdmin(t, edgecache.Config{}))
+	handler := purgeHandler("token", testAdmin(t, edgecache.Config{TagIndex: &noopTagIndex{}}))
 
 	rec := doPurge(t, handler, `{"url":"http://edge.example/asset"}`, true)
 	zhtest.AssertEqual(t, http.StatusOK, rec.Code)

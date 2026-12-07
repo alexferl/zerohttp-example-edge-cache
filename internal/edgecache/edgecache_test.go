@@ -72,7 +72,7 @@ func (s *memStore) objects() int {
 	defer s.mu.Unlock()
 	n := 0
 	for key := range s.records {
-		if !strings.HasSuffix(key, metaSuffix) {
+		if !strings.HasSuffix(key, "|meta") {
 			n++
 		}
 	}
@@ -98,6 +98,7 @@ func testConfig() Config {
 		BypassRequestHeaders: []string{httpx.HeaderAuthorization, httpx.HeaderCookie},
 		Vary:                 []string{httpx.HeaderAcceptEncoding, httpx.HeaderAcceptLanguage},
 		RefreshTimeout:       2 * time.Second,
+		TagIndex:             newMemTagIndex(),
 	}
 }
 
@@ -439,6 +440,7 @@ func TestSMaxAgeWinsOverMaxAge(t *testing.T) {
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
 		w.Header().Set(httpx.HeaderCacheControl, cacheControlSMaxAge)
+		_, _ = w.Write([]byte("body"))
 	}))
 	t.Cleanup(origin.Close)
 
@@ -463,6 +465,7 @@ func TestExpiresFreshness(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Second)
 		w.Header().Set(httpx.HeaderDate, now.Format(http.TimeFormat))
 		w.Header().Set(httpx.HeaderExpires, now.Add(2*time.Second).Format(http.TimeFormat))
+		_, _ = w.Write([]byte("body"))
 	}))
 	t.Cleanup(origin.Close)
 
@@ -999,9 +1002,18 @@ func TestPurgeTag(t *testing.T) {
 }
 
 func TestPurgeTagUnconfigured(t *testing.T) {
-	mw := NewMiddleware(newMemStore(), testConfig())
+	cfg := testConfig()
+	cfg.TagIndex = nil
+	mw := NewMiddleware(newMemStore(), cfg)
 	_, err := mw.PurgeTag(context.Background(), "group")
 	zhtest.AssertError(t, err)
+}
+
+func TestPurgeURLUnconfigured(t *testing.T) {
+	cfg := testConfig()
+	cfg.TagIndex = nil
+	mw := NewMiddleware(newMemStore(), cfg)
+	zhtest.AssertError(t, mw.PurgeURL(context.Background(), "http://example.com/asset"))
 }
 
 func TestParseTags(t *testing.T) {
@@ -1085,12 +1097,12 @@ func TestContentEncodingAddsVary(t *testing.T) {
 	resp, body := get(t, ts.URL+"/asset", headers)
 	assertOutcome(t, resp, StatusMiss)
 	zhtest.AssertEqual(t, "encoded", body)
-	zhtest.AssertContains(t, resp.Header.Get(httpx.HeaderVary), httpx.HeaderAcceptEncoding)
+	zhtest.AssertContains(t, strings.Join(resp.Header.Values(httpx.HeaderVary), ", "), httpx.HeaderAcceptEncoding)
 
 	resp, body = get(t, ts.URL+"/asset", headers)
 	assertOutcome(t, resp, StatusHit)
 	zhtest.AssertEqual(t, "encoded", body)
-	zhtest.AssertContains(t, resp.Header.Get(httpx.HeaderVary), httpx.HeaderAcceptEncoding)
+	zhtest.AssertContains(t, strings.Join(resp.Header.Values(httpx.HeaderVary), ", "), httpx.HeaderAcceptEncoding)
 
 	resp, _ = get(t, ts.URL+"/asset", map[string]string{httpx.HeaderAcceptEncoding: httpx.ContentEncodingBrotli})
 	assertOutcome(t, resp, StatusMiss)
@@ -1129,6 +1141,7 @@ func (s *testSpan) values(key string) []string {
 func TestSpanCacheStatus(t *testing.T) {
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(httpx.HeaderCacheControl, cacheControl60)
+		_, _ = w.Write([]byte("body"))
 	}))
 	t.Cleanup(origin.Close)
 

@@ -85,6 +85,7 @@ func TestEdgeCacheWithRedis(t *testing.T) {
 				return
 			}
 			w.Header().Set(httpx.HeaderCacheControl, cacheControlSIE)
+			w.Header().Set(httpx.HeaderETag, `"sie-v1"`)
 			_, _ = fmt.Fprintf(w, "sie-%d", originHits.Load())
 		case r.URL.Path == "/etag":
 			w.Header().Set(httpx.HeaderCacheControl, cacheControl60)
@@ -303,7 +304,7 @@ func TestEdgeCacheWithRedis(t *testing.T) {
 			assertOutcome(t, resp, edgecache.StatusMiss)
 		}
 
-		// URL purge invalidates by generation, without enumerating variants.
+		// URL purge deletes every indexed variant without scanning the store.
 		zhtest.AssertNoError(t, mw.PurgeURL(ctx, ts.URL+"/asset"))
 		resp, _ := fetch("/asset")
 		assertOutcome(t, resp, edgecache.StatusMiss)

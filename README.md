@@ -25,7 +25,7 @@ An HTTP edge cache example built with [zerohttp](https://github.com/alexferl/zer
 - Content-coded responses always vary by `Accept-Encoding`, even when the origin omits `Vary`. `Accept-Encoding` values are normalized so parameter order does not fragment the cache.
 - Only heuristically cacheable statuses are stored. `302`/`307` require explicit freshness, and responses with `Set-Cookie` are never stored.
 - Bodies over `max_object_bytes` and streaming responses pass through.
-- Successful `POST`/`PUT`/`PATCH`/`DELETE` invalidate the target URI with a generation bump; old variants expire on their own.
+- Successful `POST`/`PUT`/`PATCH`/`DELETE` invalidate the target URI by deleting its metadata record; old variants expire on their own.
 
 ### Bypass
 
@@ -33,7 +33,7 @@ An HTTP edge cache example built with [zerohttp](https://github.com/alexferl/zer
 
 ### Control plane
 
-- `POST /purge` on the admin listener purges an absolute URL (generation bump) or every entry carrying a `Surrogate-Key` tag.
+- `POST /purge` on the admin listener purges an absolute URL or every entry carrying a `Surrogate-Key` tag. URL purges use the tag index, which is configured for this example.
 - Optional HMAC-signed URLs: `exp`/`sig` are validated at the edge and stripped before the cache and origin, so tokens do not fragment the cache.
 
 ### Operations
@@ -58,7 +58,7 @@ This is a deliberate RFC 9111 subset, not a full implementation: request `no-sto
 ```
 client ──► edge (zerohttp)
               ├── signed URL validation (optional)
-              ├── cache middleware: meta lookup → generation + Vary → Redis
+              ├── cache middleware (zerohttp): origin directives → Vary → Redis
               │     hit / fwd / stale outcomes
               ├── reverse proxy ──► origin pool (otelhttp when tracing is on)
               ├── OTLP gRPC traces, :9090/metrics
@@ -66,7 +66,7 @@ client ──► edge (zerohttp)
 operator ──► :8082/purge (bearer token)
 ```
 
-Each URL has a small metadata record containing the origin's `Vary` list and a generation token. Responses are stored under a key that includes the generation and the request's `Vary` header values, so invalidation is a single metadata write.
+Each URL has a small metadata record containing the origin's `Vary` list. Responses are stored under a key derived from the URL and the request's `Vary` header values. Invalidation deletes the metadata record. The tag index also records an internal URL tag for every stored key, so a URL purge can delete every variant without scanning the store.
 
 ## Quick start
 
@@ -123,7 +123,7 @@ curl -s -X POST -H 'Authorization: Bearer dev-admin' \
   localhost:8082/purge -d '{"tag":"pages"}'
 ```
 
-The URL must be absolute and use the host:port clients use. URL purges bump a generation token; tag purges delete the indexed variants directly.
+The URL must be absolute and use the host:port clients use. URL purges delete every key indexed for that URL; tag purges delete the indexed variants directly.
 
 ## Signed URLs
 
