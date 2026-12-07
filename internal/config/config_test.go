@@ -13,6 +13,8 @@ import (
 const (
 	cacheControl30  = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=30"
 	cacheControl120 = httpx.CacheControlPublic + ", " + httpx.CacheControlMaxAge + "=120"
+
+	signedURLSecret = "test-secret-0123456789abcdef012345"
 )
 
 const validConfig = `
@@ -42,7 +44,7 @@ path = "/healthz"
 
 [signed_urls]
 enabled = true
-secret = "test-secret"
+secret = "` + signedURLSecret + `"
 
 [admin]
 addr = "127.0.0.1:9093"
@@ -107,7 +109,7 @@ func TestLoad_ConfigFile(t *testing.T) {
 	zhtest.AssertEqual(t, 5*time.Second, cfg.Origin.Timeout)
 	zhtest.AssertEqual(t, "/healthz", cfg.Origin.HealthCheck.Path)
 	zhtest.AssertTrue(t, cfg.SignedURLs.Enabled)
-	zhtest.AssertEqual(t, "test-secret", cfg.SignedURLs.Secret)
+	zhtest.AssertEqual(t, signedURLSecret, cfg.SignedURLs.Secret)
 	zhtest.AssertEqual(t, "127.0.0.1:9093", cfg.Admin.Addr)
 	zhtest.AssertEqual(t, "admin-token", cfg.Admin.Token)
 
@@ -238,6 +240,14 @@ func TestValidate(t *testing.T) {
 		{"bad origin timeout", func(c *Config) { c.Origin.Timeout = 0 }, "origin.timeout"},
 		{"bad origin url", func(c *Config) { c.Origin.URLs = []string{"localhost:8081"} }, "invalid URL"},
 		{"signed urls without secret", func(c *Config) { c.SignedURLs.Enabled = true }, "signed_urls.secret"},
+		{"signed urls short secret", func(c *Config) {
+			c.SignedURLs.Enabled = true
+			c.SignedURLs.Secret = "too-short"
+		}, "at least 32 bytes"},
+		{"signed urls valid secret", func(c *Config) {
+			c.SignedURLs.Enabled = true
+			c.SignedURLs.Secret = signedURLSecret
+		}, ""},
 		{"missing admin addr", func(c *Config) { c.Admin.Addr = "" }, "admin.addr"},
 		{"tracer without endpoint", func(c *Config) { c.Tracer.Enabled = true; c.Tracer.Endpoint = "" }, "tracer.endpoint"},
 	}

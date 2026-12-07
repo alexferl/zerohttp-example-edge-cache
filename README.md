@@ -128,14 +128,15 @@ The URL must be absolute and use the host:port clients use. URL purges delete th
 ## Signed URLs
 
 ```bash
-EDGE_SIGNED_URLS_ENABLED=true EDGE_SIGNED_URLS_SECRET=dev-secret \
+SECRET=dev-secret-0123456789abcdef012345
+EDGE_SIGNED_URLS_ENABLED=true EDGE_SIGNED_URLS_SECRET=$SECRET \
   go run ./cmd/edge --config config.example.toml
 
-SIGNED=$(EDGE_SIGNING_SECRET=dev-secret go run ./cmd/sign --url 'http://localhost:8080/asset?etag=1')
+SIGNED=$(EDGE_SIGNING_SECRET=$SECRET go run ./cmd/sign --url 'http://localhost:8080/asset?etag=1')
 curl -si "$SIGNED" | grep -i cache-status
 ```
 
-Signatures cover the path, the query without `exp`/`sig`, and the expiry. Both parameters are removed before the cache key is computed, so different signatures for the same content share one cache entry.
+The secret must be at least 32 bytes. Signatures bind the method, host, path, the query without `exp`/`sig`, and the expiry, using the core [`middleware/signedurl`](https://pkg.go.dev/github.com/alexferl/zerohttp/middleware/signedurl) package from zerohttp v1.4.0. The signature parameters are removed before the cache key is computed, so different signatures for the same content share one cache entry.
 
 ## Tracing
 
@@ -171,7 +172,7 @@ Configuration is TOML; `--config` requires a `.toml` file. See [`config.example.
 | `origin.timeout` | Origin request timeout | `10s` |
 | `origin.health_check.*` | Origin health probe interval/timeout/path | `10s` / `2s` / `/health` |
 | `signed_urls.enabled` | Require HMAC-signed URLs | `false` |
-| `signed_urls.secret` | HMAC-SHA256 secret (prefer `EDGE_SIGNED_URLS_SECRET`) | none |
+| `signed_urls.secret` | HMAC-SHA256 secret, at least 32 bytes (prefer `EDGE_SIGNED_URLS_SECRET`) | none |
 | `admin.addr` | Purge control plane listener | `127.0.0.1:8082` |
 | `admin.token` | Bearer token (prefer `EDGE_ADMIN_TOKEN`); listener is disabled when empty | none |
 

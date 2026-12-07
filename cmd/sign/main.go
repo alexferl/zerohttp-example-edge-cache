@@ -7,10 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"time"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/signedurl"
+	"github.com/alexferl/zerohttp/middleware/signedurl"
 )
 
 func main() {
@@ -23,8 +24,12 @@ func main() {
 		flag.Usage()
 		log.Fatal("--url and --secret (or EDGE_SIGNING_SECRET) are required")
 	}
+	if len(*secret) < 32 {
+		log.Fatal("--secret must be at least 32 bytes")
+	}
 
-	signed, err := signedurl.Sign(*rawURL, []byte(*secret), time.Now().Add(*ttl))
+	signer := signedurl.NewSigner(signedurl.Config{Secret: []byte(*secret)})
+	signed, err := signer.Sign(*rawURL, http.MethodGet, time.Now().Add(*ttl))
 	if err != nil {
 		log.Fatal(err)
 	}

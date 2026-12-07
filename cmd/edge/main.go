@@ -20,6 +20,7 @@ import (
 	"github.com/alexferl/zerohttp/metrics"
 	zhcache "github.com/alexferl/zerohttp/middleware/cache"
 	"github.com/alexferl/zerohttp/middleware/reverseproxy"
+	"github.com/alexferl/zerohttp/middleware/signedurl"
 	"github.com/alexferl/zerohttp/middleware/tracer"
 	"github.com/alexferl/zerohttp/trace"
 	"github.com/redis/go-redis/v9"
@@ -27,7 +28,6 @@ import (
 
 	"github.com/alexferl/zerohttp-example-edge-cache/internal/config"
 	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/signedurl"
 	"github.com/alexferl/zerohttp-example-edge-cache/internal/tagindex"
 )
 
@@ -88,10 +88,12 @@ func run(cfg *config.Config) error {
 		TagIndex:             tagindex.NewRedis(redisClient, cfg.Redis.KeyPrefix),
 	})
 	handler = mw.Handle(handler)
-	handler = signedurl.New(signedurl.Config{
-		Enabled: cfg.SignedURLs.Enabled,
-		Secret:  []byte(cfg.SignedURLs.Secret),
-	})(handler)
+	if cfg.SignedURLs.Enabled {
+		signer := signedurl.NewSigner(signedurl.Config{
+			Secret: []byte(cfg.SignedURLs.Secret),
+		})
+		handler = signer.Middleware()(handler)
+	}
 
 	app := newApp(cfg, handler, redisClient, tracerImpl)
 	admin := newAdmin(cfg.Admin, mw)

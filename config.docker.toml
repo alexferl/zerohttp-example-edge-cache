@@ -32,6 +32,8 @@ timeout = "2s"
 path = "/health"
 
 [signed_urls]
+# Enable with EDGE_SIGNED_URLS_ENABLED=true and set a secret of at least
+# 32 bytes via EDGE_SIGNED_URLS_SECRET.
 enabled = false
 
 [admin]
