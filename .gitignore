@@ -1,0 +1,6 @@
+/edge
+/origin
+coverage.out
+*.test
+config.yaml
+.idea/

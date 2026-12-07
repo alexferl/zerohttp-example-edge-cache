@@ -1,0 +1,62 @@
+name: test
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+
+jobs:
+  unit:
+    strategy:
+      matrix:
+        go-version: [ '1.27.x' ]
+        os: [ macos-latest, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Fetch Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Run Tests
+        run: go test -race -count=1 -shuffle=on ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      # The Ryuk reaper races with container startup on busy runners.
+      # Tests terminate their own containers, and the runner is ephemeral.
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    steps:
+      - name: Fetch Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+
+      - name: Run Integration Tests
+        run: go test -tags=integration -race -count=1 ./integration/...
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: zerohttp-edge-cache:ci
