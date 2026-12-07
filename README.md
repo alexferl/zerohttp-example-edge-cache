@@ -162,12 +162,6 @@ curl -s localhost:8080/asset
 
 Compose runs the edge, one demo origin, and Redis. The edge listens on `:8080`, metrics on `:9090`, and the purge listener on `:8082` when `EDGE_ADMIN_TOKEN` is set.
 
-## Roadmap
-
-1. ~~**HTTP semantics:** origin `Cache-Control`/`Expires`, `Vary`, `304`, `Age`, stale-while-revalidate/stale-if-error.~~ Done.
-2. ~~**Control plane:** purge by URL and `Surrogate-Key` tag, signed URLs.~~ Done.
-3. ~~**Polish:** OpenTelemetry tracing, compression variants, more integration tests.~~ Done.
-
 ## Notes
 
 - Redis TTL expires entries; the middleware also checks the stored response's freshness and age so an in-memory or non-expiring store behaves correctly.
