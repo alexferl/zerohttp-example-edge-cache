@@ -87,7 +87,7 @@ func normalizeAcceptEncoding(value string) string {
 		return ""
 	}
 	parts := make([]string, 0, len(value))
-	for _, part := range strings.Split(value, ",") {
+	for part := range strings.SplitSeq(value, ",") {
 		part = strings.ToLower(strings.TrimSpace(part))
 		if part != "" {
 			parts = append(parts, part)

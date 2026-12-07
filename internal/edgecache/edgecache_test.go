@@ -222,7 +222,7 @@ func TestBypassRequestNoStore(t *testing.T) {
 
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, _ := get(t, ts.URL+"/fresh", map[string]string{httpx.HeaderCacheControl: httpx.CacheControlNoStore})
 		assertOutcome(t, resp, StatusBypass)
 	}
@@ -241,7 +241,7 @@ func TestBypassNonGET(t *testing.T) {
 
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, err := http.Post(ts.URL+"/write", httpx.MIMEApplicationJSON, strings.NewReader("{}"))
 		zhtest.AssertNoError(t, err)
 		assertOutcome(t, resp, StatusBypass)
@@ -262,7 +262,7 @@ func TestSetCookieResponseNotCached(t *testing.T) {
 
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, _ := get(t, ts.URL+"/login-ish", nil)
 		assertOutcome(t, resp, StatusMiss)
 	}
@@ -319,7 +319,7 @@ func TestHEADMissDoesNotPopulate(t *testing.T) {
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
 	headers := map[string]string{httpx.HeaderAcceptEncoding: "identity"}
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, body := request(t, http.MethodHead, ts.URL+"/asset", headers)
 		assertOutcome(t, resp, StatusMiss)
 		zhtest.AssertEqual(t, 0, len(body))
@@ -405,7 +405,7 @@ func TestOriginVaryStarNotCached(t *testing.T) {
 	t.Cleanup(origin.Close)
 
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, _ := get(t, ts.URL+"/page", nil)
 		assertOutcome(t, resp, StatusMiss)
 	}
@@ -424,7 +424,7 @@ func TestOriginOptOutNotCached(t *testing.T) {
 			t.Cleanup(origin.Close)
 
 			ts, store := newEdge(t, origin.Config.Handler, testConfig())
-			for i := 0; i < 2; i++ {
+			for range 2 {
 				resp, _ := get(t, ts.URL+"/private", nil)
 				assertOutcome(t, resp, StatusMiss)
 			}
@@ -582,7 +582,7 @@ func TestNoCacheResponseRevalidatesEveryTime(t *testing.T) {
 	assertOutcome(t, resp, StatusMiss)
 	zhtest.AssertEqual(t, "body-1", body)
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, body = get(t, ts.URL+"/asset", nil)
 		assertOutcome(t, resp, StatusRevalidated)
 		zhtest.AssertEqual(t, "body-1", body)
@@ -854,7 +854,7 @@ func TestRangeRequestsBypass(t *testing.T) {
 	t.Cleanup(origin.Close)
 
 	ts, store := newEdge(t, origin.Config.Handler, testConfig())
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, _ := get(t, ts.URL+"/video", map[string]string{httpx.HeaderRange: "bytes=0-10"})
 		assertOutcome(t, resp, StatusBypass)
 	}
