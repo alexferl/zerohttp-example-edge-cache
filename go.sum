@@ -8,10 +8,10 @@ github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERo
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/alexferl/zerohttp v1.4.0 h1:YZ6raE/Y52rKcXoJCBCM/UjO0R2nGNMLSxPMoKB1Ois=
 github.com/alexferl/zerohttp v1.4.0/go.mod h1:6vuBFYrLVjQ9ESdY9zc5qq0anzMKd2kFV3eo8mD4ZOY=
-github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.1 h1:eKUahgXI9QgnOVQV5XU98mI5HFKbroClJ2PJyX/tU0g=
-github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.1/go.mod h1:I1UG3aSEwwjBie+8f39z61KrpD2JyLMQBZLVmaY7Hs0=
-github.com/alexferl/zerohttp-contrib/storage v1.0.1 h1:+qTFoobg5kaobBn8vCXF0yZZl9DRAJhbzAC3y78chC4=
-github.com/alexferl/zerohttp-contrib/storage v1.0.1/go.mod h1:QO53Ke8YNsXX5dya/eNx1ybZTQNgIqylB2X2015L0PI=
+github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.2 h1:mZImQFNzQF5L7KB90b3ruekoRkC7gDj7uq5epTv0r0A=
+github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.2/go.mod h1:HeQerkDhf+56VuhGQvZ1YEkJiK/yq0h9gradcR+Q9C8=
+github.com/alexferl/zerohttp-contrib/storage v1.0.2 h1:RIWM2bINLvF0mO7MGj6QiPZQh3fVNz6NurXyXegjBEc=
+github.com/alexferl/zerohttp-contrib/storage v1.0.2/go.mod h1:yUoz0MCtvUMEXwnIXAEiI1CpiOWSN4kWell1BD4cnTM=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
 github.com/bsm/ginkgo/v2 v2.12.0/go.mod h1:SwYbGRRDovPVboqFv0tPTcG1sN61LM1Z4ARdbAV9g4c=
 github.com/bsm/gomega v1.27.10 h1:yeMWxP2pV2fG3FgAODIY8EiRE3dy0aeFYt4l7wh6yKA=

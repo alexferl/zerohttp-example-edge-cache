@@ -4,8 +4,8 @@ go 1.27.4
 
 require (
 	github.com/alexferl/zerohttp v1.4.0
-	github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.1
-	github.com/alexferl/zerohttp-contrib/storage v1.0.1
+	github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.2
+	github.com/alexferl/zerohttp-contrib/storage v1.0.2
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0
