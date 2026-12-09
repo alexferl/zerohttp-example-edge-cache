@@ -4,14 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
-
+	zcconfig "github.com/alexferl/zerohttp-contrib/config"
 	"github.com/alexferl/zerohttp/httpx"
 
 	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
@@ -21,11 +17,8 @@ import (
 // config file search paths.
 const AppName = "edge"
 
-// envPrefix is the uppercase environment variable prefix derived from AppName.
-var envPrefix = strings.ToUpper(AppName)
-
 // ErrHelp is returned by Load when the user passes --help or -h.
-var ErrHelp = pflag.ErrHelp
+var ErrHelp = zcconfig.ErrHelp
 
 // Config is the edge cache configuration.
 type Config struct {
@@ -44,68 +37,68 @@ type Config struct {
 
 // TracerConfig holds OpenTelemetry tracing configuration.
 type TracerConfig struct {
-	Enabled     bool   `mapstructure:"enabled"`
-	ServiceName string `mapstructure:"service_name"`
-	Endpoint    string `mapstructure:"endpoint"`
-	Insecure    bool   `mapstructure:"insecure"`
+	Enabled     bool   `mapstructure:"enabled" flag:"tracer-enabled" usage:"Enable OpenTelemetry tracing"`
+	ServiceName string `mapstructure:"service_name" flag:"tracer-service-name" usage:"OpenTelemetry service name"`
+	Endpoint    string `mapstructure:"endpoint" flag:"tracer-endpoint" usage:"OTLP gRPC endpoint"`
+	Insecure    bool   `mapstructure:"insecure" flag:"tracer-insecure" usage:"Use an insecure OTLP connection"`
 }
 
 // SignedURLConfig configures HMAC-signed URL validation.
 type SignedURLConfig struct {
-	Enabled bool   `mapstructure:"enabled"`
-	Secret  string `mapstructure:"secret"`
+	Enabled bool   `mapstructure:"enabled" flag:"signed-urls-enabled" usage:"Require HMAC-signed URLs"`
+	Secret  string `mapstructure:"secret" flag:"-"`
 }
 
 // AdminConfig configures the purge control plane. When Token is empty the
 // admin listener is not started.
 type AdminConfig struct {
-	Addr  string `mapstructure:"addr"`
-	Token string `mapstructure:"token"`
+	Addr  string `mapstructure:"addr" flag:"admin-addr" usage:"Purge admin listen address (requires EDGE_ADMIN_TOKEN)"`
+	Token string `mapstructure:"token" flag:"-"`
 }
 
 // ServerConfig holds HTTP server configuration.
 type ServerConfig struct {
-	BindAddr        string        `mapstructure:"bind_addr"`
-	ShutdownTimeout time.Duration `mapstructure:"shutdown_timeout"`
+	BindAddr        string        `mapstructure:"bind_addr" flag:"bind-addr" usage:"HTTP server address"`
+	ShutdownTimeout time.Duration `mapstructure:"shutdown_timeout" flag:"shutdown-timeout" usage:"Shutdown timeout"`
 }
 
 // MetricsConfig holds Prometheus metrics configuration.
 type MetricsConfig struct {
-	Addr string `mapstructure:"addr"`
+	Addr string `mapstructure:"addr" flag:"metrics-addr" usage:"Prometheus metrics listener address"`
 }
 
 // RedisConfig holds Redis connection configuration.
 type RedisConfig struct {
-	Addr      string `mapstructure:"addr"`
-	Username  string `mapstructure:"username"`
-	Password  string `mapstructure:"password"`
-	DB        int    `mapstructure:"db"`
-	KeyPrefix string `mapstructure:"key_prefix"`
+	Addr      string `mapstructure:"addr" flag:"redis-addr" usage:"Redis address"`
+	Username  string `mapstructure:"username" flag:"redis-username" usage:"Redis username"`
+	Password  string `mapstructure:"password" flag:"redis-password" usage:"Redis password"`
+	DB        int    `mapstructure:"db" flag:"redis-db" usage:"Redis database number"`
+	KeyPrefix string `mapstructure:"key_prefix" flag:"redis-key-prefix" usage:"Redis key prefix"`
 }
 
 // CacheConfig holds edge cache policy configuration.
 type CacheConfig struct {
-	DefaultTTL           time.Duration `mapstructure:"default_ttl"`
-	MaxObjectBytes       int64         `mapstructure:"max_object_bytes"`
-	CacheControl         string        `mapstructure:"cache_control"`
-	CacheStatusHeader    string        `mapstructure:"cache_status_header"`
-	BypassRequestHeaders []string      `mapstructure:"bypass_request_headers"`
-	Vary                 []string      `mapstructure:"vary"`
-	RefreshTimeout       time.Duration `mapstructure:"refresh_timeout"`
+	DefaultTTL           time.Duration `mapstructure:"default_ttl" flag:"cache-default-ttl" usage:"Default cache TTL"`
+	MaxObjectBytes       int64         `mapstructure:"max_object_bytes" flag:"-"`
+	CacheControl         string        `mapstructure:"cache_control" flag:"-"`
+	CacheStatusHeader    string        `mapstructure:"cache_status_header" flag:"-"`
+	BypassRequestHeaders []string      `mapstructure:"bypass_request_headers" flag:"-"`
+	Vary                 []string      `mapstructure:"vary" flag:"-"`
+	RefreshTimeout       time.Duration `mapstructure:"refresh_timeout" flag:"cache-refresh-timeout" usage:"Background refresh timeout"`
 }
 
 // OriginConfig holds the origin pool configuration.
 type OriginConfig struct {
-	URLs        []string          `mapstructure:"urls"`
-	Timeout     time.Duration     `mapstructure:"timeout"`
+	URLs        []string          `mapstructure:"urls" flag:"-"`
+	Timeout     time.Duration     `mapstructure:"timeout" flag:"-"`
 	HealthCheck HealthCheckConfig `mapstructure:"health_check"`
 }
 
 // HealthCheckConfig configures origin health checking.
 type HealthCheckConfig struct {
-	Interval time.Duration `mapstructure:"interval"`
-	Timeout  time.Duration `mapstructure:"timeout"`
-	Path     string        `mapstructure:"path"`
+	Interval time.Duration `mapstructure:"interval" flag:"-"`
+	Timeout  time.Duration `mapstructure:"timeout" flag:"-"`
+	Path     string        `mapstructure:"path" flag:"-"`
 }
 
 const (
@@ -178,93 +171,23 @@ func Default() *Config {
 func Load() (*Config, error) {
 	cfg := Default()
 
-	fs := pflag.NewFlagSet(AppName, pflag.ContinueOnError)
-	fs.String("bind-addr", cfg.Server.BindAddr, "HTTP server address")
-	fs.Duration("shutdown-timeout", cfg.Server.ShutdownTimeout, "Shutdown timeout")
-	fs.String("metrics-addr", cfg.Metrics.Addr, "Prometheus metrics listener address")
-	fs.Bool("tracer-enabled", cfg.Tracer.Enabled, "Enable OpenTelemetry tracing")
-	fs.String("tracer-service-name", cfg.Tracer.ServiceName, "OpenTelemetry service name")
-	fs.String("tracer-endpoint", cfg.Tracer.Endpoint, "OTLP gRPC endpoint")
-	fs.Bool("tracer-insecure", cfg.Tracer.Insecure, "Use an insecure OTLP connection")
-	fs.String("redis-addr", cfg.Redis.Addr, "Redis address")
-	fs.String("redis-username", cfg.Redis.Username, "Redis username")
-	fs.String("redis-password", cfg.Redis.Password, "Redis password")
-	fs.Int("redis-db", cfg.Redis.DB, "Redis database number")
-	fs.String("redis-key-prefix", cfg.Redis.KeyPrefix, "Redis key prefix")
-	fs.Duration("cache-default-ttl", cfg.Cache.DefaultTTL, "Default cache TTL")
-	fs.Duration("cache-refresh-timeout", cfg.Cache.RefreshTimeout, "Background refresh timeout")
-	fs.String("origin-url", cfg.Origin.URLs[0], "Origin URL (comma-separated for a pool)")
-	fs.String("admin-addr", cfg.Admin.Addr, "Purge admin listen address (requires EDGE_ADMIN_TOKEN)")
-	fs.Bool("signed-urls-enabled", cfg.SignedURLs.Enabled, "Require HMAC-signed URLs")
-	fs.String("config", "", "Path to config file (default: ./config.toml)")
-	fs.Bool("healthcheck", false, "Check the local /livez endpoint and exit")
+	loader := zcconfig.New(AppName)
+	if err := loader.Register(cfg); err != nil {
+		return nil, fmt.Errorf("register config: %w", err)
+	}
+	loader.FlagSet().String("origin-url", cfg.Origin.URLs[0], "Origin URL (comma-separated for a pool)")
+	loader.FlagSet().Bool("healthcheck", false, "Check the local /livez endpoint and exit")
 
-	if err := fs.Parse(os.Args[1:]); err != nil {
-		return nil, fmt.Errorf("parse flags: %w", err)
+	if err := loader.Load(); err != nil {
+		return nil, err
 	}
-	cfg.Healthcheck, _ = fs.GetBool("healthcheck")
-
-	v := viper.New()
-	v.SetEnvPrefix(envPrefix)
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
-	v.SetConfigType("toml")
-	setViperDefaults(v, cfg)
-
-	bindings := map[string]string{
-		"server.bind_addr":        "bind-addr",
-		"server.shutdown_timeout": "shutdown-timeout",
-		"metrics.addr":            "metrics-addr",
-		"tracer.enabled":          "tracer-enabled",
-		"tracer.service_name":     "tracer-service-name",
-		"tracer.endpoint":         "tracer-endpoint",
-		"tracer.insecure":         "tracer-insecure",
-		"redis.addr":              "redis-addr",
-		"redis.username":          "redis-username",
-		"redis.password":          "redis-password",
-		"redis.db":                "redis-db",
-		"redis.key_prefix":        "redis-key-prefix",
-		"cache.default_ttl":       "cache-default-ttl",
-		"cache.refresh_timeout":   "cache-refresh-timeout",
-		"admin.addr":              "admin-addr",
-		"signed_urls.enabled":     "signed-urls-enabled",
+	if err := loader.Unmarshal(cfg); err != nil {
+		return nil, err
 	}
-	for key, name := range bindings {
-		if err := v.BindPFlag(key, fs.Lookup(name)); err != nil {
-			return nil, fmt.Errorf("bind flag %s: %w", name, err)
-		}
-	}
-
-	path, _ := fs.GetString("config")
-	if path == "" {
-		path = os.Getenv(envPrefix + "_CONFIG")
-	}
-	if path != "" {
-		if ext := strings.ToLower(filepath.Ext(path)); ext != ".toml" {
-			return nil, fmt.Errorf("config file %q must have a .toml extension", path)
-		}
-		v.SetConfigFile(path)
-		if err := v.ReadInConfig(); err != nil {
-			return nil, fmt.Errorf("read config file %q: %w", path, err)
-		}
-	} else {
-		v.SetConfigName("config")
-		v.AddConfigPath(".")
-		v.AddConfigPath("/etc/" + AppName + "/")
-		v.AddConfigPath("$HOME/.config/" + AppName)
-		if err := v.ReadInConfig(); err != nil {
-			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {
-				return nil, fmt.Errorf("read config file: %w", err)
-			}
-		}
-	}
-
-	if err := v.Unmarshal(cfg); err != nil {
-		return nil, fmt.Errorf("unmarshal config: %w", err)
-	}
-	if originURL, _ := fs.GetString("origin-url"); fs.Changed("origin-url") {
+	if originURL, _ := loader.FlagSet().GetString("origin-url"); loader.FlagSet().Changed("origin-url") {
 		cfg.Origin.URLs = splitList(originURL)
 	}
+	cfg.Healthcheck, _ = loader.FlagSet().GetBool("healthcheck")
 	cfg.applyDefaults()
 
 	if cfg.Healthcheck {
@@ -275,41 +198,6 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
-}
-
-func setViperDefaults(v *viper.Viper, cfg *Config) {
-	v.SetDefault("server.bind_addr", cfg.Server.BindAddr)
-	v.SetDefault("server.shutdown_timeout", cfg.Server.ShutdownTimeout)
-	v.SetDefault("metrics.addr", cfg.Metrics.Addr)
-	v.SetDefault("tracer.enabled", cfg.Tracer.Enabled)
-	v.SetDefault("tracer.service_name", cfg.Tracer.ServiceName)
-	v.SetDefault("tracer.endpoint", cfg.Tracer.Endpoint)
-	v.SetDefault("tracer.insecure", cfg.Tracer.Insecure)
-
-	v.SetDefault("redis.addr", cfg.Redis.Addr)
-	v.SetDefault("redis.username", cfg.Redis.Username)
-	v.SetDefault("redis.password", cfg.Redis.Password)
-	v.SetDefault("redis.db", cfg.Redis.DB)
-	v.SetDefault("redis.key_prefix", cfg.Redis.KeyPrefix)
-
-	v.SetDefault("cache.default_ttl", cfg.Cache.DefaultTTL)
-	v.SetDefault("cache.max_object_bytes", cfg.Cache.MaxObjectBytes)
-	v.SetDefault("cache.cache_control", cfg.Cache.CacheControl)
-	v.SetDefault("cache.cache_status_header", cfg.Cache.CacheStatusHeader)
-	v.SetDefault("cache.bypass_request_headers", cfg.Cache.BypassRequestHeaders)
-	v.SetDefault("cache.vary", cfg.Cache.Vary)
-	v.SetDefault("cache.refresh_timeout", cfg.Cache.RefreshTimeout)
-
-	v.SetDefault("origin.urls", cfg.Origin.URLs)
-	v.SetDefault("origin.timeout", cfg.Origin.Timeout)
-	v.SetDefault("origin.health_check.interval", cfg.Origin.HealthCheck.Interval)
-	v.SetDefault("origin.health_check.timeout", cfg.Origin.HealthCheck.Timeout)
-	v.SetDefault("origin.health_check.path", cfg.Origin.HealthCheck.Path)
-
-	v.SetDefault("signed_urls.enabled", cfg.SignedURLs.Enabled)
-	v.SetDefault("signed_urls.secret", cfg.SignedURLs.Secret)
-	v.SetDefault("admin.addr", cfg.Admin.Addr)
-	v.SetDefault("admin.token", cfg.Admin.Token)
 }
 
 func (c *Config) applyDefaults() {
