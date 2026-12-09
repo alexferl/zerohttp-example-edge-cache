@@ -24,7 +24,7 @@ func parseTags(values []string) []string {
 	var tags []string
 	seen := make(map[string]bool)
 	for _, value := range values {
-		for _, tag := range strings.Fields(value) {
+		for tag := range strings.FieldsSeq(value) {
 			if tag == "" || seen[tag] {
 				continue
 			}

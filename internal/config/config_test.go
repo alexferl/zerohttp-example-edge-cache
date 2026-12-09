@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,18 +52,49 @@ addr = "127.0.0.1:9093"
 token = "admin-token"
 `
 
-func withArgs(t *testing.T, args ...string) {
+func envName(key string) string {
+	return envPrefix + "_" + key
+}
+
+// isolate runs the test in a temporary working directory and HOME, and clears
+// environment variables that influence Load.
+func isolate(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("HOME", dir)
+
+	for _, key := range []string{
+		"CONFIG",
+		"SERVER_BIND_ADDR", "SERVER_SHUTDOWN_TIMEOUT",
+		"METRICS_ADDR",
+		"TRACER_ENABLED", "TRACER_SERVICE_NAME", "TRACER_ENDPOINT", "TRACER_INSECURE",
+		"REDIS_ADDR", "REDIS_USERNAME", "REDIS_PASSWORD", "REDIS_DB", "REDIS_KEY_PREFIX",
+		"CACHE_DEFAULT_TTL", "CACHE_MAX_OBJECT_BYTES", "CACHE_CACHE_CONTROL",
+		"CACHE_CACHE_STATUS_HEADER", "CACHE_BYPASS_REQUEST_HEADERS", "CACHE_VARY",
+		"CACHE_REFRESH_TIMEOUT",
+		"ORIGIN_URLS", "ORIGIN_TIMEOUT", "ORIGIN_HEALTH_CHECK_INTERVAL",
+		"ORIGIN_HEALTH_CHECK_TIMEOUT", "ORIGIN_HEALTH_CHECK_PATH",
+		"SIGNED_URLS_ENABLED", "SIGNED_URLS_SECRET",
+		"ADMIN_ADDR", "ADMIN_TOKEN",
+	} {
+		t.Setenv(envName(key), "")
+	}
+
+	return dir
+}
+
+func withArgs(t *testing.T, flags ...string) {
 	t.Helper()
 	old := os.Args
-	os.Args = args
 	t.Cleanup(func() { os.Args = old })
+	os.Args = append([]string{AppName}, flags...)
 }
 
 func withConfigFile(t *testing.T, content string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := isolate(t)
 	zhtest.AssertNoError(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o600))
-	t.Chdir(dir)
 }
 
 func TestDefault(t *testing.T) {
@@ -72,6 +104,7 @@ func TestDefault(t *testing.T) {
 	zhtest.AssertEqual(t, 30*time.Second, cfg.Server.ShutdownTimeout)
 	zhtest.AssertEqual(t, "127.0.0.1:9090", cfg.Metrics.Addr)
 	zhtest.AssertFalse(t, cfg.Tracer.Enabled)
+	zhtest.AssertEqual(t, AppName, cfg.Tracer.ServiceName)
 	zhtest.AssertEqual(t, "localhost:4317", cfg.Tracer.Endpoint)
 	zhtest.AssertTrue(t, cfg.Tracer.Insecure)
 	zhtest.AssertEqual(t, "localhost:6379", cfg.Redis.Addr)
@@ -91,7 +124,7 @@ func TestDefault(t *testing.T) {
 
 func TestLoad_ConfigFile(t *testing.T) {
 	withConfigFile(t, validConfig)
-	withArgs(t, "edge")
+	withArgs(t)
 
 	cfg, err := Load()
 	zhtest.AssertNoError(t, err)
@@ -120,7 +153,7 @@ func TestLoad_ConfigFile(t *testing.T) {
 
 func TestLoad_FlagsOverrideFile(t *testing.T) {
 	withConfigFile(t, validConfig)
-	withArgs(t, "edge",
+	withArgs(t,
 		"--bind-addr", "0.0.0.0:8080",
 		"--metrics-addr", "0.0.0.0:9092",
 		"--redis-addr", "redis:6379",
@@ -147,8 +180,8 @@ func TestLoad_FlagsOverrideFile(t *testing.T) {
 }
 
 func TestLoad_DerivesCacheControlFromTTL(t *testing.T) {
-	t.Chdir(t.TempDir())
-	withArgs(t, "edge", "--cache-default-ttl", "2m")
+	isolate(t)
+	withArgs(t, "--cache-default-ttl", "2m")
 
 	cfg, err := Load()
 	zhtest.AssertNoError(t, err)
@@ -157,10 +190,10 @@ func TestLoad_DerivesCacheControlFromTTL(t *testing.T) {
 
 func TestLoad_EnvOverridesFile(t *testing.T) {
 	withConfigFile(t, validConfig)
-	withArgs(t, "edge")
-	t.Setenv("EDGE_SERVER_BIND_ADDR", "0.0.0.0:7777")
-	t.Setenv("EDGE_REDIS_ADDR", "redis-env:6379")
-	t.Setenv("EDGE_ADMIN_TOKEN", "env-token")
+	withArgs(t)
+	t.Setenv(envName("SERVER_BIND_ADDR"), "0.0.0.0:7777")
+	t.Setenv(envName("REDIS_ADDR"), "redis-env:6379")
+	t.Setenv(envName("ADMIN_TOKEN"), "env-token")
 
 	cfg, err := Load()
 	zhtest.AssertNoError(t, err)
@@ -171,7 +204,8 @@ func TestLoad_EnvOverridesFile(t *testing.T) {
 }
 
 func TestLoad_HealthcheckSkipsValidation(t *testing.T) {
-	withArgs(t, "edge", "--healthcheck")
+	isolate(t)
+	withArgs(t, "--healthcheck")
 
 	cfg, err := Load()
 	zhtest.AssertNoError(t, err)
@@ -185,7 +219,7 @@ func TestLoad_InvalidOriginURL(t *testing.T) {
 [origin]
 urls = ["localhost:8081"]
 `)
-	withArgs(t, "edge")
+	withArgs(t)
 
 	_, err := Load()
 	zhtest.AssertError(t, err)
@@ -193,19 +227,67 @@ urls = ["localhost:8081"]
 }
 
 func TestLoad_ExplicitConfigFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "edge.toml")
+	dir := isolate(t)
+	path := filepath.Join(dir, "edge.toml")
 	zhtest.AssertNoError(t, os.WriteFile(path, []byte(validConfig), 0o600))
-	withArgs(t, "edge", "--config", path)
+	withArgs(t, "--config", path)
 
 	cfg, err := Load()
 	zhtest.AssertNoError(t, err)
 	zhtest.AssertEqual(t, "127.0.0.1:9099", cfg.Server.BindAddr)
 }
 
+func TestLoad_ConfigPathFromEnv(t *testing.T) {
+	dir := isolate(t)
+	path := filepath.Join(dir, "edge.toml")
+	zhtest.AssertNoError(t, os.WriteFile(path, []byte(validConfig), 0o600))
+	t.Setenv(envName("CONFIG"), path)
+	withArgs(t)
+
+	cfg, err := Load()
+	zhtest.AssertNoError(t, err)
+	zhtest.AssertEqual(t, "127.0.0.1:9099", cfg.Server.BindAddr)
+}
+
+func TestLoad_FileFromHomeConfig(t *testing.T) {
+	dir := isolate(t)
+	homeConfig := filepath.Join(dir, ".config", AppName)
+	zhtest.AssertNoError(t, os.MkdirAll(homeConfig, 0o700))
+	zhtest.AssertNoError(t, os.WriteFile(filepath.Join(homeConfig, "config.toml"), []byte(validConfig), 0o600))
+	withArgs(t)
+
+	cfg, err := Load()
+	zhtest.AssertNoError(t, err)
+	zhtest.AssertEqual(t, "127.0.0.1:9099", cfg.Server.BindAddr)
+}
+
+func TestLoad_Help(t *testing.T) {
+	isolate(t)
+	withArgs(t, "--help")
+
+	_, err := Load()
+	if !errors.Is(err, ErrHelp) {
+		t.Fatalf("Load error = %v, want ErrHelp", err)
+	}
+}
+
+func TestLoad_MissingExplicitFile(t *testing.T) {
+	dir := isolate(t)
+	withArgs(t, "--config", filepath.Join(dir, "missing.toml"))
+
+	_, err := Load()
+	zhtest.AssertErrorContains(t, err, "read config file")
+}
+
 func TestLoad_ShippedConfigFiles(t *testing.T) {
 	for _, name := range []string{"config.example.toml", "config.docker.toml"} {
+		path, err := filepath.Abs(filepath.Join("..", "..", name))
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
 		t.Run(name, func(t *testing.T) {
-			withArgs(t, "edge", "--config", filepath.Join("..", "..", name))
+			isolate(t)
+			withArgs(t, "--config", path)
 
 			cfg, err := Load()
 			zhtest.AssertNoError(t, err)
@@ -215,9 +297,10 @@ func TestLoad_ShippedConfigFiles(t *testing.T) {
 }
 
 func TestLoad_RejectsNonTOMLConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	dir := isolate(t)
+	path := filepath.Join(dir, "config.yaml")
 	zhtest.AssertNoError(t, os.WriteFile(path, []byte("server:\n  bind_addr: :8080\n"), 0o600))
-	withArgs(t, "edge", "--config", path)
+	withArgs(t, "--config", path)
 
 	_, err := Load()
 	zhtest.AssertErrorContains(t, err, ".toml")
