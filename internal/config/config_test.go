@@ -180,6 +180,16 @@ func TestLoad_FlagsOverrideFile(t *testing.T) {
 	zhtest.AssertEqual(t, []string{"http://origin-a:8080", "http://origin-b:8080"}, cfg.Origin.URLs)
 }
 
+func TestLoad_OriginURLsFromEnv(t *testing.T) {
+	isolate(t)
+	withArgs(t)
+	t.Setenv(envName("ORIGIN_URLS"), "http://origin-a:8080, http://origin-b:8080")
+
+	cfg, err := Load()
+	zhtest.AssertNoError(t, err)
+	zhtest.AssertEqual(t, []string{"http://origin-a:8080", "http://origin-b:8080"}, cfg.Origin.URLs)
+}
+
 func TestLoad_DerivesCacheControlFromTTL(t *testing.T) {
 	isolate(t)
 	withArgs(t, "--cache-default-ttl", "2m")
