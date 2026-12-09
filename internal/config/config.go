@@ -175,7 +175,7 @@ func Load() (*Config, error) {
 	if err := loader.Register(cfg); err != nil {
 		return nil, fmt.Errorf("register config: %w", err)
 	}
-	loader.FlagSet().String("origin-url", cfg.Origin.URLs[0], "Origin URL (comma-separated for a pool)")
+	loader.Slice("origin-url", "origin.urls", cfg.Origin.URLs, "Origin URL (comma-separated for a pool)")
 	loader.FlagSet().Bool("healthcheck", false, "Check the local /livez endpoint and exit")
 
 	if err := loader.Load(); err != nil {
@@ -183,9 +183,6 @@ func Load() (*Config, error) {
 	}
 	if err := loader.Unmarshal(cfg); err != nil {
 		return nil, err
-	}
-	if originURL, _ := loader.FlagSet().GetString("origin-url"); loader.FlagSet().Changed("origin-url") {
-		cfg.Origin.URLs = splitList(originURL)
 	}
 	cfg.Healthcheck, _ = loader.FlagSet().GetBool("healthcheck")
 	cfg.applyDefaults()
@@ -322,15 +319,4 @@ func (c *Config) Validate() error {
 	}
 
 	return errors.Join(errs...)
-}
-
-func splitList(value string) []string {
-	parts := strings.Split(value, ",")
-	out := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
 }
