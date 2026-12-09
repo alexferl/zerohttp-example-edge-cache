@@ -17,6 +17,16 @@ import (
 	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
 )
 
+// AppName is the application name. It drives the environment prefix and the
+// config file search paths.
+const AppName = "edge"
+
+// envPrefix is the uppercase environment variable prefix derived from AppName.
+var envPrefix = strings.ToUpper(AppName)
+
+// ErrHelp is returned by Load when the user passes --help or -h.
+var ErrHelp = pflag.ErrHelp
+
 // Config is the edge cache configuration.
 type Config struct {
 	Server     ServerConfig    `mapstructure:"server"`
@@ -34,9 +44,10 @@ type Config struct {
 
 // TracerConfig holds OpenTelemetry tracing configuration.
 type TracerConfig struct {
-	Enabled  bool   `mapstructure:"enabled"`
-	Endpoint string `mapstructure:"endpoint"`
-	Insecure bool   `mapstructure:"insecure"`
+	Enabled     bool   `mapstructure:"enabled"`
+	ServiceName string `mapstructure:"service_name"`
+	Endpoint    string `mapstructure:"endpoint"`
+	Insecure    bool   `mapstructure:"insecure"`
 }
 
 // SignedURLConfig configures HMAC-signed URL validation.
@@ -127,8 +138,9 @@ func Default() *Config {
 			Addr: defaultMetricsAddr,
 		},
 		Tracer: TracerConfig{
-			Endpoint: defaultTracerEndpoint,
-			Insecure: true,
+			ServiceName: AppName,
+			Endpoint:    defaultTracerEndpoint,
+			Insecure:    true,
 		},
 		Redis: RedisConfig{
 			Addr:      defaultRedisAddr,
@@ -160,14 +172,18 @@ func Default() *Config {
 //
 // Environment variables use the EDGE_ prefix and the dotted config path with
 // dots replaced by underscores, for example EDGE_SERVER_BIND_ADDR.
+//
+// The config file is selected by --config, then EDGE_CONFIG, then a
+// config.toml found in ., /etc/edge/, or $HOME/.config/edge.
 func Load() (*Config, error) {
 	cfg := Default()
 
-	fs := pflag.NewFlagSet("edge", pflag.ContinueOnError)
+	fs := pflag.NewFlagSet(AppName, pflag.ContinueOnError)
 	fs.String("bind-addr", cfg.Server.BindAddr, "HTTP server address")
 	fs.Duration("shutdown-timeout", cfg.Server.ShutdownTimeout, "Shutdown timeout")
 	fs.String("metrics-addr", cfg.Metrics.Addr, "Prometheus metrics listener address")
 	fs.Bool("tracer-enabled", cfg.Tracer.Enabled, "Enable OpenTelemetry tracing")
+	fs.String("tracer-service-name", cfg.Tracer.ServiceName, "OpenTelemetry service name")
 	fs.String("tracer-endpoint", cfg.Tracer.Endpoint, "OTLP gRPC endpoint")
 	fs.Bool("tracer-insecure", cfg.Tracer.Insecure, "Use an insecure OTLP connection")
 	fs.String("redis-addr", cfg.Redis.Addr, "Redis address")
@@ -184,12 +200,12 @@ func Load() (*Config, error) {
 	fs.Bool("healthcheck", false, "Check the local /livez endpoint and exit")
 
 	if err := fs.Parse(os.Args[1:]); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse flags: %w", err)
 	}
 	cfg.Healthcheck, _ = fs.GetBool("healthcheck")
 
 	v := viper.New()
-	v.SetEnvPrefix("EDGE")
+	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 	v.SetConfigType("toml")
@@ -200,6 +216,7 @@ func Load() (*Config, error) {
 		"server.shutdown_timeout": "shutdown-timeout",
 		"metrics.addr":            "metrics-addr",
 		"tracer.enabled":          "tracer-enabled",
+		"tracer.service_name":     "tracer-service-name",
 		"tracer.endpoint":         "tracer-endpoint",
 		"tracer.insecure":         "tracer-insecure",
 		"redis.addr":              "redis-addr",
@@ -218,7 +235,11 @@ func Load() (*Config, error) {
 		}
 	}
 
-	if path, _ := fs.GetString("config"); path != "" {
+	path, _ := fs.GetString("config")
+	if path == "" {
+		path = os.Getenv(envPrefix + "_CONFIG")
+	}
+	if path != "" {
 		if ext := strings.ToLower(filepath.Ext(path)); ext != ".toml" {
 			return nil, fmt.Errorf("config file %q must have a .toml extension", path)
 		}
@@ -229,6 +250,8 @@ func Load() (*Config, error) {
 	} else {
 		v.SetConfigName("config")
 		v.AddConfigPath(".")
+		v.AddConfigPath("/etc/" + AppName + "/")
+		v.AddConfigPath("$HOME/.config/" + AppName)
 		if err := v.ReadInConfig(); err != nil {
 			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {
 				return nil, fmt.Errorf("read config file: %w", err)
@@ -259,6 +282,7 @@ func setViperDefaults(v *viper.Viper, cfg *Config) {
 	v.SetDefault("server.shutdown_timeout", cfg.Server.ShutdownTimeout)
 	v.SetDefault("metrics.addr", cfg.Metrics.Addr)
 	v.SetDefault("tracer.enabled", cfg.Tracer.Enabled)
+	v.SetDefault("tracer.service_name", cfg.Tracer.ServiceName)
 	v.SetDefault("tracer.endpoint", cfg.Tracer.Endpoint)
 	v.SetDefault("tracer.insecure", cfg.Tracer.Insecure)
 
@@ -346,6 +370,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Tracer.Endpoint == "" {
 		c.Tracer.Endpoint = defaultTracerEndpoint
+	}
+	if c.Tracer.ServiceName == "" {
+		c.Tracer.ServiceName = AppName
 	}
 }
 

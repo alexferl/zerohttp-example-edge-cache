@@ -149,7 +149,7 @@ Every request produces a server span, upstream requests are traced through `otel
 
 ## Configuration
 
-Configuration is TOML; `--config` requires a `.toml` file. See [`config.example.toml`](config.example.toml).
+Configuration is TOML. The file is selected by `--config`, then `EDGE_CONFIG`, then a `config.toml` searched in `.`, `/etc/edge/`, and `$HOME/.config/edge`. Explicit paths require a `.toml` file. See [`config.example.toml`](config.example.toml).
 
 | Key | Description | Default |
 |---|---|---|
@@ -157,6 +157,7 @@ Configuration is TOML; `--config` requires a `.toml` file. See [`config.example.
 | `server.shutdown_timeout` | Graceful shutdown timeout | `30s` |
 | `metrics.addr` | Prometheus listener | `127.0.0.1:9090` |
 | `tracer.enabled` | Enable OpenTelemetry tracing | `false` |
+| `tracer.service_name` | OpenTelemetry service name | `edge` |
 | `tracer.endpoint` | OTLP gRPC endpoint | `localhost:4317` |
 | `tracer.insecure` | Disable TLS for the OTLP connection | `true` |
 | `redis.addr` | Redis address | `localhost:6379` |

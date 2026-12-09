@@ -34,6 +34,9 @@ import (
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
+		if errors.Is(err, config.ErrHelp) {
+			return
+		}
 		log.Fatalf("config: %v", err)
 	}
 
@@ -46,7 +49,7 @@ func main() {
 	}
 }
 
-func run(cfg *config.Config) error {
+func run(cfg *config.Config) (runErr error) {
 	tracerImpl, shutdownTracer, err := setupTracer(cfg)
 	if err != nil {
 		return err
@@ -57,7 +60,7 @@ func run(cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = redisClient.Close() }()
+	defer func() { runErr = errors.Join(runErr, redisClient.Close()) }()
 
 	storage := zcstorage.NewRedisStorage(redisClient, zcstorage.RedisStorageConfig{
 		KeyPrefix: cfg.Redis.KeyPrefix,
@@ -124,8 +127,7 @@ func run(cfg *config.Config) error {
 
 	select {
 	case err := <-errCh:
-		_ = shutdown()
-		return err
+		return errors.Join(err, shutdown())
 	case <-ctx.Done():
 		return shutdown()
 	}
@@ -136,7 +138,7 @@ func setupTracer(cfg *config.Config) (trace.Tracer, func(), error) {
 		return nil, func() {}, nil
 	}
 	tracerImpl, shutdown, err := zctracer.NewGRPCDefault(
-		context.Background(), "zerohttp-edge-cache", cfg.Tracer.Endpoint, cfg.Tracer.Insecure,
+		context.Background(), cfg.Tracer.ServiceName, cfg.Tracer.Endpoint, cfg.Tracer.Insecure,
 	)
 	if err != nil {
 		return nil, nil, fmt.Errorf("setup tracer: %w", err)
