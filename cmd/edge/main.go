@@ -14,8 +14,8 @@ import (
 	"time"
 
 	zh "github.com/alexferl/zerohttp"
-	zctracer "github.com/alexferl/zerohttp-contrib/middleware/tracer"
-	zcstorage "github.com/alexferl/zerohttp-contrib/storage"
+	zctracer "github.com/alexferl/zerohttp-contrib/middleware/tracer/otel"
+	zcstorage "github.com/alexferl/zerohttp-contrib/storage/redis"
 	"github.com/alexferl/zerohttp/healthcheck"
 	"github.com/alexferl/zerohttp/metrics"
 	zhcache "github.com/alexferl/zerohttp/middleware/cache"
@@ -62,7 +62,7 @@ func run(cfg *config.Config) (runErr error) {
 	}
 	defer func() { runErr = errors.Join(runErr, redisClient.Close()) }()
 
-	storage := zcstorage.NewRedisStorage(redisClient, zcstorage.RedisStorageConfig{
+	storage := zcstorage.New(redisClient, zcstorage.Config{
 		KeyPrefix: cfg.Redis.KeyPrefix,
 		LockTTL:   30 * time.Second,
 	})
