@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	zcstorage "github.com/alexferl/zerohttp-contrib/storage"
+	zcstorage "github.com/alexferl/zerohttp-contrib/storage/redis"
 	"github.com/alexferl/zerohttp/httpx"
 	zhcache "github.com/alexferl/zerohttp/middleware/cache"
 	"github.com/alexferl/zerohttp/middleware/reverseproxy"
@@ -48,7 +48,7 @@ func TestEdgeCacheWithRedis(t *testing.T) {
 	t.Cleanup(func() { _ = redisClient.Close() })
 	zhtest.AssertNoError(t, redisClient.Ping(ctx).Err())
 
-	storage := zcstorage.NewRedisStorage(redisClient, zcstorage.RedisStorageConfig{
+	storage := zcstorage.New(redisClient, zcstorage.Config{
 		KeyPrefix: "test:edge:",
 		LockTTL:   30 * time.Second,
 	})

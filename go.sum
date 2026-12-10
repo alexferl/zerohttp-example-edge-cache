@@ -10,10 +10,10 @@ github.com/alexferl/zerohttp v1.7.0 h1:n6XHTn96W21/qUk+4LhIgK06Cr+n3B2QGv/3Ds3Zv
 github.com/alexferl/zerohttp v1.7.0/go.mod h1:6vuBFYrLVjQ9ESdY9zc5qq0anzMKd2kFV3eo8mD4ZOY=
 github.com/alexferl/zerohttp-contrib/config v1.2.0 h1:ryF0IHh/lTCpdkWks2La4GwunNgfcY453RnBsDC2ajI=
 github.com/alexferl/zerohttp-contrib/config v1.2.0/go.mod h1:qRfSdHAca46RjrpP0j6gF/nu9UFGoPmryEDa/lsH5xk=
-github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.2 h1:mZImQFNzQF5L7KB90b3ruekoRkC7gDj7uq5epTv0r0A=
-github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.2/go.mod h1:HeQerkDhf+56VuhGQvZ1YEkJiK/yq0h9gradcR+Q9C8=
-github.com/alexferl/zerohttp-contrib/storage v1.0.2 h1:RIWM2bINLvF0mO7MGj6QiPZQh3fVNz6NurXyXegjBEc=
-github.com/alexferl/zerohttp-contrib/storage v1.0.2/go.mod h1:yUoz0MCtvUMEXwnIXAEiI1CpiOWSN4kWell1BD4cnTM=
+github.com/alexferl/zerohttp-contrib/middleware/tracer/otel v0.1.0 h1:r4T7LhtsF51cSdJR9dLHEBJ4S6DQHiSMkJO0jqYwKfM=
+github.com/alexferl/zerohttp-contrib/middleware/tracer/otel v0.1.0/go.mod h1:NXCIFV3Jh5ewj8pSrDP9CYR1ys46wEl6YnLIPHqd6Mk=
+github.com/alexferl/zerohttp-contrib/storage/redis v0.1.0 h1:FVN2YF2Mxe3CIz9iZnv/aa37gZ09DJC4ssDHMiqadW4=
+github.com/alexferl/zerohttp-contrib/storage/redis v0.1.0/go.mod h1:QRoE28DyYBmrYIOZDgaHsmkvBLhh6NguPmfpMVPq2ss=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
 github.com/bsm/ginkgo/v2 v2.12.0/go.mod h1:SwYbGRRDovPVboqFv0tPTcG1sN61LM1Z4ARdbAV9g4c=
 github.com/bsm/gomega v1.27.10 h1:yeMWxP2pV2fG3FgAODIY8EiRE3dy0aeFYt4l7wh6yKA=
