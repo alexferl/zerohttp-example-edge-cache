@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	zcconfig "github.com/alexferl/zerohttp-contrib/config"
-	"github.com/alexferl/zerohttp/httpx"
+	zcconfig "go.zerohttp.dev/config/v2"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
+	"go.zerohttp.dev/example-edge-cache/internal/edgecache"
 )
 
 // AppName is the application name. It drives the environment prefix and the
@@ -175,7 +175,9 @@ func Load() (*Config, error) {
 	if err := loader.Register(cfg); err != nil {
 		return nil, fmt.Errorf("register config: %w", err)
 	}
-	loader.Slice("origin-url", "origin.urls", cfg.Origin.URLs, "Origin URL (comma-separated for a pool)")
+	if err := loader.BindSlice("origin-url", "origin.urls", cfg.Origin.URLs, "Origin URL (comma-separated for a pool)"); err != nil {
+		return nil, fmt.Errorf("bind origin URLs: %w", err)
+	}
 	loader.FlagSet().Bool("healthcheck", false, "Check the local /livez endpoint and exit")
 
 	if err := loader.Load(); err != nil {

@@ -1,5 +1,12 @@
-.git
-.github
-config.toml
-coverage.out
-*.test
+# Ignore everything, then allow only the inputs the Dockerfile needs.
+*
+!go.mod
+!go.sum
+!go.work
+!go.work.sum
+!.deps/
+!.deps/**
+!cmd/
+!cmd/**
+!internal/
+!internal/**

@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexferl/zerohttp/httpx"
-	zhcache "github.com/alexferl/zerohttp/middleware/cache"
-	"github.com/alexferl/zerohttp/middleware/signedurl"
-	"github.com/alexferl/zerohttp/trace"
-	"github.com/alexferl/zerohttp/zhtest"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
+	zhcache "go.zerohttp.dev/zerohttp/v2/middleware/cache"
+	"go.zerohttp.dev/zerohttp/v2/middleware/signedurl"
+	"go.zerohttp.dev/zerohttp/v2/trace"
+	"go.zerohttp.dev/zerohttp/v2/zhtest"
 )
 
 const (

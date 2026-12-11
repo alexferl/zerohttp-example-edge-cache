@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexferl/zerohttp/httpx"
-	zl "github.com/alexferl/zerohttp/log"
-	"github.com/alexferl/zerohttp/metrics"
-	zhcache "github.com/alexferl/zerohttp/middleware/cache"
-	"github.com/alexferl/zerohttp/trace"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
+	zl "go.zerohttp.dev/zerohttp/v2/log"
+	"go.zerohttp.dev/zerohttp/v2/metrics"
+	zhcache "go.zerohttp.dev/zerohttp/v2/middleware/cache"
+	"go.zerohttp.dev/zerohttp/v2/trace"
 )
 
 // Cache status values used for metrics and span attributes. The HTTP header

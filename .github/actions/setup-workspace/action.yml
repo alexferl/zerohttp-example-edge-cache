@@ -1,0 +1,54 @@
+name: Set up workspace
+description: Check out zerohttp, config, and contrib and create a Go workspace
+
+inputs:
+  zerohttp-ref:
+    description: zerohttp branch or tag to build against
+    required: false
+    default: v2
+  config-ref:
+    description: config branch or tag to build against
+    required: false
+    default: master
+  contrib-ref:
+    description: contrib branch or tag to build against
+    required: false
+    default: v2
+
+runs:
+  using: composite
+  steps:
+    - name: Check out zerohttp
+      uses: actions/checkout@v7
+      with:
+        repository: zerohttp-dev/zerohttp
+        ref: ${{ inputs.zerohttp-ref }}
+        path: .deps/zerohttp
+
+    - name: Check out config
+      uses: actions/checkout@v7
+      with:
+        repository: zerohttp-dev/config
+        ref: ${{ inputs.config-ref }}
+        path: .deps/config
+
+    - name: Check out contrib
+      uses: actions/checkout@v7
+      with:
+        repository: zerohttp-dev/contrib
+        ref: ${{ inputs.contrib-ref }}
+        path: .deps/contrib
+
+    - name: Create workspace
+      shell: bash
+      run: |
+        go work init
+        go work edit -go=1.27.0
+        go work use . .deps/zerohttp .deps/config
+        go work use .deps/contrib/middleware/tracer/otel .deps/contrib/storage/redis
+        go work edit -replace=go.zerohttp.dev/zerohttp/v2@v2.0.0=./.deps/zerohttp
+        go work edit -replace=go.zerohttp.dev/config/v2@v2.0.0=./.deps/config
+        go work edit -replace=go.zerohttp.dev/contrib/middleware/tracer/otel/v2@v2.0.0=./.deps/contrib/middleware/tracer/otel
+        go work edit -replace=go.zerohttp.dev/contrib/storage/redis/v2@v2.0.0=./.deps/contrib/storage/redis
+
+        rm -rf .deps/zerohttp/.git .deps/config/.git .deps/contrib/.git

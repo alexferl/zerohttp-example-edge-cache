@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexferl/zerohttp/httpx"
-	zhcache "github.com/alexferl/zerohttp/middleware/cache"
-	"github.com/alexferl/zerohttp/zhtest"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
+	zhcache "go.zerohttp.dev/zerohttp/v2/middleware/cache"
+	"go.zerohttp.dev/zerohttp/v2/zhtest"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
+	"go.zerohttp.dev/example-edge-cache/internal/edgecache"
 )
 
 func TestAuthorized(t *testing.T) {

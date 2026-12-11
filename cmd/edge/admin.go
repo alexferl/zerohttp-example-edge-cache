@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexferl/zerohttp/httpx"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/config"
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
+	"go.zerohttp.dev/example-edge-cache/internal/config"
+	"go.zerohttp.dev/example-edge-cache/internal/edgecache"
 )
 
 // adminServer is the purge control plane. It is only started when a token is

@@ -7,6 +7,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   unit:
     strategy:
@@ -22,6 +25,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go-version }}
+          check-latest: true
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run Tests
         run: go test -race -count=1 -shuffle=on ./...
@@ -40,6 +47,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run Integration Tests
         run: go test -tags=integration -race -count=1 ./integration/...
@@ -49,6 +60,9 @@ jobs:
     steps:
       - name: Fetch Repository
         uses: actions/checkout@v7
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -60,3 +74,36 @@ jobs:
           push: false
           load: true
           tags: zerohttp-edge-cache:ci
+
+      - name: Smoke test image
+        run: |
+          cat > smoke.toml <<'EOF'
+          [server]
+          bind_addr = "0.0.0.0:8080"
+
+          [metrics]
+          addr = "0.0.0.0:9090"
+
+          [redis]
+          addr = "edge-redis:6379"
+
+          [origin]
+          urls = ["http://127.0.0.1:8081"]
+          EOF
+          docker network create edge-smoke-net
+          docker run -d --name edge-redis --network edge-smoke-net redis:8-alpine
+          for _ in $(seq 1 30); do
+            if docker exec edge-redis redis-cli ping >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker run -d --name edge-smoke --network edge-smoke-net -p 8080:8080 \
+            -v "$PWD/smoke.toml:/config.toml:ro" \
+            zerohttp-edge-cache:ci --config /config.toml
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/livez >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/livez
+          docker logs edge-smoke
+          docker rm -f edge-smoke edge-redis
+          docker network rm edge-smoke-net

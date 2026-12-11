@@ -1,7 +1,9 @@
-.PHONY: help fmt lint test integration audit run run-origin redis compose-up compose-down docker-build
+.PHONY: help workspace fmt lint test integration audit run run-origin redis compose-up compose-down docker-build
 
 .DEFAULT: help
 help:
+	@echo "make workspace"
+	@echo "	create a local go.work for zerohttp, config, and contrib"
 	@echo "make fmt"
 	@echo "	fix code format issues"
 	@echo "make lint"
@@ -27,23 +29,50 @@ help:
 
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
-fmt:
+# Local checkouts used to build against the unreleased v2 modules.
+ZEROHTTP_DIR ?= ../zerohttp
+CONFIG_DIR ?= ../zerohttp-config
+CONTRIB_DIR ?= ../zerohttp-contrib
+
+workspace:
+	rm -f go.work go.work.sum
+	go work init
+	go work edit -go=1.27.0
+	go work use .
+	@if [ -f "$(ZEROHTTP_DIR)/go.mod" ]; then \
+		go work use "$(ZEROHTTP_DIR)"; \
+		go work edit -replace=go.zerohttp.dev/zerohttp/v2@v2.0.0="$(ZEROHTTP_DIR)"; \
+	fi
+	@if [ -f "$(CONFIG_DIR)/go.mod" ]; then \
+		go work use "$(CONFIG_DIR)"; \
+		go work edit -replace=go.zerohttp.dev/config/v2@v2.0.0="$(CONFIG_DIR)"; \
+	fi
+	@if [ -f "$(CONTRIB_DIR)/middleware/tracer/otel/go.mod" ]; then \
+		go work use "$(CONTRIB_DIR)/middleware/tracer/otel"; \
+		go work edit -replace=go.zerohttp.dev/contrib/middleware/tracer/otel/v2@v2.0.0="$(CONTRIB_DIR)/middleware/tracer/otel"; \
+	fi
+	@if [ -f "$(CONTRIB_DIR)/storage/redis/go.mod" ]; then \
+		go work use "$(CONTRIB_DIR)/storage/redis"; \
+		go work edit -replace=go.zerohttp.dev/contrib/storage/redis/v2@v2.0.0="$(CONTRIB_DIR)/storage/redis"; \
+	fi
+
+fmt: workspace
 	$(GOLANGCI_LINT) fmt
 
-lint:
+lint: workspace
 	$(GOLANGCI_LINT) run
 
-test:
+test: workspace
 	go test -race -count=1 -shuffle=on ./...
 
-integration:
+integration: workspace
 	TESTCONTAINERS_RYUK_DISABLED=true go test -tags=integration -race -count=1 ./integration/...
 
-audit:
+audit: workspace
 	go mod verify
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-run:
+run: workspace
 	go run ./cmd/edge --config config.example.toml
 
 run-origin:
@@ -58,5 +87,5 @@ compose-up:
 compose-down:
 	docker compose down
 
-docker-build:
+docker-build: workspace
 	docker build -t zerohttp-edge-cache .
