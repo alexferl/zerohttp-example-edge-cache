@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/alexferl/zerohttp/middleware/signedurl"
+	"go.zerohttp.dev/zerohttp/v2/middleware/signedurl"
 )
 
 func main() {

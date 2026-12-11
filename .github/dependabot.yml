@@ -8,7 +8,7 @@ updates:
     groups:
       zerohttp:
         patterns:
-          - "github.com/alexferl/zerohttp*"
+          - "go.zerohttp.dev/**"
 
   - package-ecosystem: github-actions
     directory: /

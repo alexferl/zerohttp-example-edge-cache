@@ -33,10 +33,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	zh "github.com/alexferl/zerohttp"
-	"github.com/alexferl/zerohttp/httpx"
+	zh "go.zerohttp.dev/zerohttp/v2"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
+	"go.zerohttp.dev/example-edge-cache/internal/edgecache"
 )
 
 const staticLastModified = "Mon, 01 Jan 2024 00:00:00 GMT"

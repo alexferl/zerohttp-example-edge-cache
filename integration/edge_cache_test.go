@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	zcstorage "github.com/alexferl/zerohttp-contrib/storage/redis"
-	"github.com/alexferl/zerohttp/httpx"
-	zhcache "github.com/alexferl/zerohttp/middleware/cache"
-	"github.com/alexferl/zerohttp/middleware/reverseproxy"
-	"github.com/alexferl/zerohttp/zhtest"
 	goredis "github.com/redis/go-redis/v9"
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
+	zcstorage "go.zerohttp.dev/contrib/storage/redis/v2"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
+	zhcache "go.zerohttp.dev/zerohttp/v2/middleware/cache"
+	"go.zerohttp.dev/zerohttp/v2/middleware/reverseproxy"
+	"go.zerohttp.dev/zerohttp/v2/zhtest"
 
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/edgecache"
-	"github.com/alexferl/zerohttp-example-edge-cache/internal/tagindex"
+	"go.zerohttp.dev/example-edge-cache/internal/edgecache"
+	"go.zerohttp.dev/example-edge-cache/internal/tagindex"
 )
 
 const (

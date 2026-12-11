@@ -1,6 +1,6 @@
 # zerohttp-example-edge-cache
 
-An HTTP edge cache example built with [zerohttp](https://github.com/alexferl/zerohttp). It is a caching reverse proxy backed by Redis whose policy comes from the origin's HTTP caching headers, not a static TTL.
+An HTTP edge cache example built with [zerohttp](https://github.com/zerohttp-dev/zerohttp). It is a caching reverse proxy backed by Redis whose policy comes from the origin's HTTP caching headers, not a static TTL.
 
 ## Current behavior
 
@@ -70,6 +70,10 @@ Each URL has a small metadata record containing the origin's `Vary` list. Respon
 
 ## Quick start
 
+While zerohttp v2 is unreleased, clone `zerohttp`, `config`, and `contrib` next
+to this repository and run `make workspace` before the Go targets. Set
+`ZEROHTTP_DIR`, `CONFIG_DIR`, and `CONTRIB_DIR` to use different locations.
+
 ```bash
 # terminal 1: Redis
 docker run --rm -p 6379:6379 redis:8-alpine
@@ -136,7 +140,7 @@ SIGNED=$(EDGE_SIGNING_SECRET=$SECRET go run ./cmd/sign --url 'http://localhost:8
 curl -si "$SIGNED" | grep -i cache-status
 ```
 
-The secret must be at least 32 bytes. Signatures bind the method, host, path, the query without `exp`/`sig`, and the expiry, using the core [`middleware/signedurl`](https://pkg.go.dev/github.com/alexferl/zerohttp/middleware/signedurl) package from zerohttp v1.4.0. The signature parameters are removed before the cache key is computed, so different signatures for the same content share one cache entry.
+The secret must be at least 32 bytes. Signatures bind the method, host, path, the query without `exp`/`sig`, and the expiry, using the core [`middleware/signedurl`](https://pkg.go.dev/go.zerohttp.dev/zerohttp/v2/middleware/signedurl) package. The signature parameters are removed before the cache key is computed, so different signatures for the same content share one cache entry.
 
 ## Tracing
 
@@ -187,6 +191,16 @@ curl -s localhost:8080/asset
 ```
 
 Compose runs the edge, one demo origin, and Redis. The edge listens on `:8080`, metrics on `:9090`, and the purge listener on `:8082` when `EDGE_ADMIN_TOKEN` is set.
+
+While zerohttp v2 is unreleased, the image needs the local checkouts inside the
+build context. Clone `zerohttp`, `config`, and `contrib` into `.deps/`
+(`.deps/zerohttp`, `.deps/config`, `.deps/contrib`), then generate the
+workspace with relative paths before building:
+
+```bash
+make workspace ZEROHTTP_DIR=./.deps/zerohttp CONFIG_DIR=./.deps/config CONTRIB_DIR=./.deps/contrib
+docker compose up --build
+```
 
 ## Notes
 
