@@ -106,8 +106,7 @@ func TestEdgeCacheWithRedis(t *testing.T) {
 	}))
 	t.Cleanup(origin.Close)
 
-	proxy, cleanupProxy := reverseproxy.New(reverseproxy.Config{Target: origin.URL})
-	t.Cleanup(cleanupProxy)
+	proxy := reverseproxy.New(reverseproxy.Config{Target: origin.URL})
 
 	index := tagindex.NewRedis(redisClient, "test:edge:")
 	mw := edgecache.NewMiddleware(store, edgecache.Config{
