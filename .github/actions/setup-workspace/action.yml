@@ -40,15 +40,25 @@ runs:
         path: .deps/contrib
 
     - name: Create workspace
+      # Temporary scaffolding: these replaces stand in for unpublished
+      # zerohttp v2 modules. Once the modules resolve from the module proxy,
+      # remove the checkouts and the replace edits.
       shell: bash
       run: |
         go work init
         go work edit -go=1.27.0
         go work use . .deps/zerohttp .deps/config
         go work use .deps/contrib/middleware/tracer/otel .deps/contrib/storage/redis
-        go work edit -replace=go.zerohttp.dev/zerohttp/v2@v2.0.0=./.deps/zerohttp
-        go work edit -replace=go.zerohttp.dev/config/v2@v2.0.0=./.deps/config
-        go work edit -replace=go.zerohttp.dev/contrib/middleware/tracer/otel/v2@v2.0.0=./.deps/contrib/middleware/tracer/otel
-        go work edit -replace=go.zerohttp.dev/contrib/storage/redis/v2@v2.0.0=./.deps/contrib/storage/redis
+
+        replace() {
+          local path="$1"
+          local module
+          module=$(awk '$1 == "module" { print $2; exit }' "$path/go.mod")
+          go work edit -replace="${module}@v2.0.0=./${path}"
+        }
+        replace .deps/zerohttp
+        replace .deps/config
+        replace .deps/contrib/middleware/tracer/otel
+        replace .deps/contrib/storage/redis
 
         rm -rf .deps/zerohttp/.git .deps/config/.git .deps/contrib/.git

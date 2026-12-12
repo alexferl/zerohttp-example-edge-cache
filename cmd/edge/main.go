@@ -74,8 +74,7 @@ func run(cfg *config.Config) (runErr error) {
 	} else {
 		transport = http.DefaultTransport
 	}
-	proxy, cleanup := reverseproxy.New(proxyConfig(cfg.Origin, transport))
-	defer cleanup()
+	proxy := reverseproxy.New(proxyConfig(cfg.Origin, transport))
 
 	handler := proxy(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = zh.NewProblemDetail(http.StatusBadGateway, "no origin available").Render(w)
@@ -103,7 +102,7 @@ func run(cfg *config.Config) (runErr error) {
 
 	errCh := make(chan error, 2)
 	go func() {
-		errCh <- app.Start()
+		errCh <- app.Start(context.Background())
 	}()
 	if admin != nil {
 		go func() {
@@ -149,7 +148,7 @@ func setupTracer(cfg *config.Config) (trace.Tracer, func(), error) {
 func newApp(cfg *config.Config, handler http.Handler, redisClient *redis.Client, tracerImpl trace.Tracer) *zh.Server {
 	metricsAddr := cfg.Metrics.Addr
 	appCfg := zh.Config{
-		Server: &http.Server{Addr: cfg.Server.BindAddr},
+		HTTP: zh.HTTPConfig{Server: &http.Server{Addr: cfg.Server.BindAddr}},
 		Metrics: metrics.Config{
 			Enabled:       new(true),
 			Endpoint:      "/metrics",
