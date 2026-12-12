@@ -23,6 +23,7 @@ package main
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"flag"
 	"log"
@@ -49,7 +50,7 @@ func main() {
 	var requests atomic.Int64
 
 	app := zh.New(zh.Config{
-		Server: &http.Server{Addr: *bindAddr},
+		HTTP: zh.HTTPConfig{Server: &http.Server{Addr: *bindAddr}},
 	})
 
 	app.GET("/health", zh.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
@@ -142,7 +143,7 @@ func main() {
 	app.DELETE("/{path...}", handler)
 	app.OPTIONS("/{path...}", handler)
 
-	log.Fatal(app.Start())
+	log.Fatal(app.Start(context.Background()))
 }
 
 // notModified evaluates the request's conditional headers against the static

@@ -264,7 +264,7 @@ func (s *taggingStore) Set(ctx context.Context, key string, record zhcache.Recor
 	indexCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	if err := s.index.Add(indexCtx, key, tags, ttl); err != nil {
-		zl.GetGlobalLogger().Error("edge cache tag index failed", zl.E(err))
+		zl.FromContext(ctx).Error("edge cache tag index failed", "error", err)
 	}
 	return nil
 }
